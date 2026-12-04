@@ -25,7 +25,7 @@ export type ApiEdge = {
 export type Task = {
   id: string;
   title: string;
-  area: string;
+  area: TaskArea;
   done: boolean;
   block_id: string | null;
   branch: string | null;
@@ -40,6 +40,9 @@ export type Project = ProjectSummary & {
   edges: ApiEdge[];
   tasks: Task[];
 };
+
+export type TaskArea = "design" | "frontend" | "backend" | "infra" | "security";
+export type TaskPatch = Partial<Pick<Task, "title" | "done" | "branch">> & { area?: TaskArea };
 
 export type BlockPatch = Partial<Omit<Block, "id">>;
 export type EdgePatch = Partial<Pick<ApiEdge, "label" | "description" | "protocol">>;
@@ -94,5 +97,11 @@ export const api = {
     req<ApiEdge>(`/projects/${pid}/edges`, json("POST", { source_id, target_id })),
   updateEdge: (pid: string, eid: string, patch: EdgePatch) =>
     req<ApiEdge>(`/projects/${pid}/edges/${eid}`, json("PATCH", patch)),
+  addTask: (pid: string, title: string, area: TaskArea, block_id: string | null) =>
+    req<Task>(`/projects/${pid}/tasks`, json("POST", { title, area, block_id })),
+  updateTask: (pid: string, tid: string, patch: TaskPatch) =>
+    req<Task>(`/projects/${pid}/tasks/${tid}`, json("PATCH", patch)),
+  deleteTask: (pid: string, tid: string) => req<void>(`/projects/${pid}/tasks/${tid}`, { method: "DELETE" }),
+
   deleteEdge: (pid: string, eid: string) => req<void>(`/projects/${pid}/edges/${eid}`, { method: "DELETE" }),
 };

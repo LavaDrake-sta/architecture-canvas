@@ -39,3 +39,8 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Auto layout by tier (UI -> gateway/API/auth -> services -> data)
 - [ ] Needs ANTHROPIC_API_KEY in `.env` to run (model: AI_MODEL, default claude-sonnet-5-5)
 - [ ] Per-project model choice in the UI (phase 5)
+
+## Phase 4 status (started early)
+- [x] Tasks tab: add (area + linked block), check off, filter open/all, progress bar, jump to block
+- [ ] Generate tasks from blocks automatically
+- [ ] Claude status chat + security review

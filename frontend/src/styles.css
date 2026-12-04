@@ -86,3 +86,33 @@ button, input, select, textarea { font: inherit; }
 .ai-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 8px 10px; border-radius: 6px; }
 .ai-notes { white-space: pre-wrap; margin: 0; line-height: 1.5; }
 .ai-go { align-self: flex-end; color: #fff; }
+
+/* right panel tabs */
+.right { padding-top: 0; }
+.panel-tabs { display: flex; gap: 4px; position: sticky; top: 0; background: #fff; padding: 10px 0 8px; margin-bottom: 4px; z-index: 1; border-bottom: 1px solid #f3f4f6; }
+.panel-tabs button { flex: 1; padding: 6px; border: 1px solid #e5e7eb; background: #f9fafb; border-radius: 6px; cursor: pointer; }
+.panel-tabs button.active { background: #eef2ff; border-color: #a5b4fc; font-weight: 600; }
+
+/* tasks */
+.progress { height: 6px; background: #f3f4f6; border-radius: 3px; overflow: hidden; }
+.progress > div { height: 100%; background: #16a34a; transition: width .2s; }
+.task-add { display: flex; flex-direction: column; gap: 6px; }
+.task-add input, .task-add select { padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
+.task-add-row { display: flex; gap: 6px; }
+.task-add-row select { flex: 1; min-width: 0; }
+.icon-btn.add { color: #4f46e5; }
+.task-filter { display: flex; gap: 4px; }
+.task-filter button { border: none; background: none; padding: 2px 6px; border-radius: 4px; cursor: pointer; color: #6b7280; }
+.task-filter button.active { background: #f3f4f6; color: #111827; }
+.task { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 6px; }
+.task:hover { background: #f9fafb; }
+.task input[type="checkbox"] { margin-top: 3px; }
+.task-main { flex: 1; min-width: 0; }
+.task.done .task-title { text-decoration: line-through; color: #9ca3af; }
+.task-meta { display: flex; gap: 6px; align-items: center; margin-top: 2px; }
+.tag { font-size: 11px; padding: 0 6px; border-radius: 10px; background: #f3f4f6; color: #374151; }
+.tag-design { background: #fce7f3; color: #9d174d; }
+.tag-frontend { background: #dbeafe; color: #1e40af; }
+.tag-backend { background: #ede9fe; color: #5b21b6; }
+.tag-infra { background: #e5e7eb; color: #374151; }
+.tag-security { background: #fee2e2; color: #991b1b; }

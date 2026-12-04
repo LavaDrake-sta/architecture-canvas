@@ -4,11 +4,12 @@ import {
   useEdgesState, useNodesState, useReactFlow, type Connection, type Edge,
 } from "@xyflow/react";
 import { LuFileText, LuPlus, LuSparkles } from "react-icons/lu";
-import { api, type ApiEdge, type Block, type BlockKind, type Project, type ProjectSummary } from "./api";
+import { api, type ApiEdge, type Block, type BlockKind, type Project, type ProjectSummary, type Task } from "./api";
 import { AiDrawDialog } from "./components/AiDrawDialog";
 import { BlockNode, type BlockNodeType } from "./components/BlockNode";
 import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
+import { TasksPanel } from "./components/TasksPanel";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
 import { DRAG_MIME, KINDS } from "./kinds";
 
@@ -43,6 +44,7 @@ function Editor() {
   const [spec, setSpec] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [panel, setPanel] = useState<"props" | "tasks">("props");
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const pid = project?.id;
@@ -115,6 +117,9 @@ function Editor() {
     setProject((p) => p && { ...p, edges: p.edges.filter((e) => !gone.has(e.id)) });
     setEdges((es) => es.filter((e) => !gone.has(e.id)));
   };
+
+  const putTask = (t: Task) =>
+    setProject((p) => p && { ...p, tasks: p.tasks.some((x) => x.id === t.id) ? p.tasks.map((x) => (x.id === t.id ? t : x)) : [...p.tasks, t] });
 
   // ---- actions ----
   const addBlock = async (kind: BlockKind, at?: { x: number; y: number }) => {
@@ -272,7 +277,41 @@ function Editor() {
       </main>
 
       <aside className="right">
-        {selBlock ? (
+        <div className="panel-tabs">
+          <button className={panel === "props" ? "active" : ""} onClick={() => setPanel("props")}>Properties</button>
+          <button className={panel === "tasks" ? "active" : ""} onClick={() => setPanel("tasks")}>
+            Tasks ({project.tasks.filter((t) => !t.done).length})
+          </button>
+        </div>
+        {panel === "tasks" ? (
+          <TasksPanel
+            key={selBlock?.id ?? "none"}
+            tasks={project.tasks}
+            blocks={project.blocks}
+            focusBlockId={selBlock?.id ?? null}
+            onShowBlock={focusBlock}
+            onAdd={async (title, area, blockId) => {
+              try {
+                putTask(await api.addTask(project.id, title, area, blockId));
+              } catch (err) {
+                fail(err);
+              }
+            }}
+            onToggle={async (t) => {
+              putTask({ ...t, done: !t.done });
+              try {
+                putTask(await api.updateTask(project.id, t.id, { done: !t.done }));
+              } catch (err) {
+                putTask(t);
+                fail(err);
+              }
+            }}
+            onDelete={async (t) => {
+              setProject((p) => p && { ...p, tasks: p.tasks.filter((x) => x.id !== t.id) });
+              await api.deleteTask(project.id, t.id).catch(fail);
+            }}
+          />
+        ) : selBlock ? (
           <BlockProperties
             key={selBlock.id}
             block={selBlock}
