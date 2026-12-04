@@ -31,6 +31,8 @@ export type Task = {
   branch: string | null;
 };
 
+export type ChatMessage = { id: string; role: "user" | "assistant"; content: string };
+
 export type ProjectSummary = { id: string; name: string; description: string };
 
 export type Project = ProjectSummary & {
@@ -86,6 +88,11 @@ export const api = {
       `/projects/${id}/ai/draw`,
       json("POST", { mode, instructions })
     ),
+
+  getChat: (id: string) => req<ChatMessage[]>(`/projects/${id}/chat`),
+  sendChat: (id: string, content: string) => req<ChatMessage[]>(`/projects/${id}/chat`, json("POST", { content })),
+  clearChat: (id: string) => req<void>(`/projects/${id}/chat`, { method: "DELETE" }),
+  aiTasks: (id: string) => req<{ tasks: Task[]; notes: string }>(`/projects/${id}/ai/tasks`, { method: "POST" }),
 
   addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
     req<Block>(`/projects/${pid}/blocks`, json("POST", b)),

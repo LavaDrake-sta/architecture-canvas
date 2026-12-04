@@ -6,10 +6,11 @@ Block    - a component on the canvas (database, api, backend...) with its own na
 Edge     - a connection between two blocks, with its own description
 Task     - a to-do item, optionally tied to a block, checked off when done
 Member   - who can access a project and with which role
+ChatMessage - the project's conversation with Claude
 """
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import JSON, Boolean, DateTime, Enum, Float, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -74,6 +75,9 @@ class Project(Base):
     edges: Mapped[list["Edge"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     tasks: Mapped[list["Task"]] = relationship(back_populates="project", cascade="all, delete-orphan")
     members: Mapped[list["Member"]] = relationship(back_populates="project", cascade="all, delete-orphan")
+    messages: Mapped[list["ChatMessage"]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", order_by="ChatMessage.created_at"
+    )
 
 
 class Block(Base):
@@ -125,3 +129,15 @@ class Member(Base):
     role: Mapped[Role] = mapped_column(Enum(Role), default=Role.editor)
 
     project: Mapped[Project] = relationship(back_populates="members")
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(16))  # "user" or "assistant"
+    content: Mapped[str] = mapped_column(Text)
+    # Set in Python (microseconds) so a question and its reply never share a timestamp.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+    project: Mapped[Project] = relationship(back_populates="messages")

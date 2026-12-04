@@ -98,31 +98,105 @@ def _prompt(project: Project, mode: Mode, instructions: str) -> str:
     )
 
 
-def draw(project: Project, mode: Mode, instructions: str = "") -> dict:
+def _client():
+    """Create the Anthropic client, or explain what is missing."""
     if not settings.anthropic_api_key:
         raise HTTPException(400, "ANTHROPIC_API_KEY is missing. Add it to the .env file in the project root and restart the backend.")
     try:
         import anthropic
     except ImportError:
         raise HTTPException(500, "The 'anthropic' package is not installed. Run the '2. Backend: install' task again.")
+    return anthropic, anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+
+def _call_tool(project: Project, system: str, tool: dict, messages: list[dict]) -> dict:
+    """One Claude call that must answer through `tool`; returns the tool's input."""
+    anthropic, client = _client()
     try:
         msg = client.messages.create(
             model=_model_for(project),
             max_tokens=8000,
-            system=SYSTEM,
-            tools=[DIAGRAM_TOOL],
-            tool_choice={"type": "tool", "name": "submit_diagram"},
-            messages=[{"role": "user", "content": _prompt(project, mode, instructions)}],
+            system=system,
+            tools=[tool],
+            tool_choice={"type": "tool", "name": tool["name"]},
+            messages=messages,
         )
     except anthropic.APIError as e:
         raise HTTPException(502, f"Claude API error: {e}")
-
     for part in msg.content:
-        if part.type == "tool_use" and part.name == "submit_diagram":
+        if part.type == "tool_use" and part.name == tool["name"]:
             return part.input
-    raise HTTPException(502, "Claude did not return a diagram.")
+    raise HTTPException(502, "Claude did not return the expected answer.")
+
+
+def draw(project: Project, mode: Mode, instructions: str = "") -> dict:
+    return _call_tool(project, SYSTEM, DIAGRAM_TOOL, [{"role": "user", "content": _prompt(project, mode, instructions)}])
+
+
+# ---- chat ----
+CHAT_SYSTEM = """You are Claude, the assistant inside Architecture Canvas, a visual editor where the user
+designs a software system as blocks and connections and then builds it.
+You see the current diagram and task list below. Help the user think about the design:
+answer questions, point out what is missing, risky or insecure, and suggest concrete next steps.
+Be concise and practical. Refer to blocks by their names. Reply in the user's language.
+
+{context}"""
+
+
+def _context(project: Project) -> str:
+    tasks = "\n".join(f"- [{'x' if t.done else ' '}] ({t.area.value}) {t.title}" for t in project.tasks) or "(no tasks)"
+    return f"{project_to_spec(project)}\n## Tasks\n{tasks}\n"
+
+
+def chat(project: Project, history: list[tuple[str, str]], text: str) -> str:
+    """history: earlier (role, content) pairs, oldest first. Returns Claude's reply."""
+    anthropic, client = _client()
+    messages = [{"role": r, "content": c} for r, c in history[-20:]]
+    messages.append({"role": "user", "content": text})
+    try:
+        msg = client.messages.create(
+            model=_model_for(project),
+            max_tokens=2000,
+            system=CHAT_SYSTEM.format(context=_context(project)),
+            messages=messages,
+        )
+    except anthropic.APIError as e:
+        raise HTTPException(502, f"Claude API error: {e}")
+    return "".join(part.text for part in msg.content if part.type == "text").strip()
+
+
+# ---- task suggestions ----
+TASKS_TOOL = {
+    "name": "submit_tasks",
+    "description": "Submit implementation tasks for the system on the canvas.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "tasks": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "description": "Short imperative task, e.g. 'Create orders table'."},
+                        "area": {"type": "string", "enum": ["design", "frontend", "backend", "infra", "security"]},
+                        "block": {"type": "string", "description": "Name of the block this task belongs to, or empty."},
+                    },
+                    "required": ["title", "area"],
+                },
+            },
+            "notes": {"type": "string", "description": "One or two sentences on the suggested order of work."},
+        },
+        "required": ["tasks", "notes"],
+    },
+}
+
+TASKS_SYSTEM = """You are a tech lead turning an architecture diagram into an ordered implementation plan.
+Write 5-15 small, concrete tasks in the order they should be done. Include security tasks where they matter.
+Do not repeat tasks that already exist. Answer only by calling the submit_tasks tool."""
+
+
+def suggest_tasks(project: Project) -> dict:
+    return _call_tool(project, TASKS_SYSTEM, TASKS_TOOL, [{"role": "user", "content": _context(project)}])
 
 
 # ---- layout: rows by architectural tier, left to right ----

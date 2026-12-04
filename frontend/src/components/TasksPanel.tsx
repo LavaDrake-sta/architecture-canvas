@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LuPlus, LuTrash2 } from "react-icons/lu";
+import { LuPlus, LuSparkles, LuTrash2 } from "react-icons/lu";
 import type { Block, Task, TaskArea } from "../api";
 
 const AREAS: TaskArea[] = ["design", "frontend", "backend", "infra", "security"];
@@ -12,10 +12,13 @@ type Props = {
   onToggle: (task: Task) => void;
   onDelete: (task: Task) => void;
   onShowBlock: (id: string) => void;
+  onSuggest: () => Promise<string>; // Claude adds tasks; resolves to its notes
 };
 
 // The project's to-do list: open tasks first, check them off when done.
-export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDelete, onShowBlock }: Props) {
+export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDelete, onShowBlock, onSuggest }: Props) {
+  const [suggesting, setSuggesting] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [area, setArea] = useState<TaskArea>("backend");
   const [blockId, setBlockId] = useState<string>(focusBlockId ?? "");
@@ -41,6 +44,25 @@ export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDel
       {tasks.length > 0 && (
         <div className="progress"><div style={{ width: `${(done / tasks.length) * 100}%` }} /></div>
       )}
+
+      <button
+        className="suggest-btn"
+        disabled={suggesting || blocks.length === 0}
+        title={blocks.length ? "Claude reads the diagram and adds an ordered task list" : "Add some blocks first"}
+        onClick={async () => {
+          setSuggesting(true);
+          try {
+            setAiNote(await onSuggest());
+          } catch (err) {
+            setAiNote(err instanceof Error ? err.message : String(err));
+          } finally {
+            setSuggesting(false);
+          }
+        }}
+      >
+        <LuSparkles size={14} /> {suggesting ? "Claude is planning..." : "Suggest tasks with AI"}
+      </button>
+      {aiNote && <p className="muted small" dir="auto">{aiNote}</p>}
 
       <div className="task-add">
         <input

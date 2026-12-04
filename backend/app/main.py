@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import Base, engine
-from .routers import projects
+from .routers import assistant, projects
 
 
 @asynccontextmanager
@@ -28,6 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(projects.router)
+app.include_router(assistant.router)
 
 
 @app.get("/health")

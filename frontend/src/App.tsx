@@ -10,6 +10,7 @@ import { BlockNode, type BlockNodeType } from "./components/BlockNode";
 import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
+import { ChatPanel } from "./components/ChatPanel";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
 import { DRAG_MIME, KINDS } from "./kinds";
 
@@ -44,7 +45,7 @@ function Editor() {
   const [spec, setSpec] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
-  const [panel, setPanel] = useState<"props" | "tasks">("props");
+  const [panel, setPanel] = useState<"props" | "tasks" | "chat">("props");
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const pid = project?.id;
@@ -282,14 +283,22 @@ function Editor() {
           <button className={panel === "tasks" ? "active" : ""} onClick={() => setPanel("tasks")}>
             Tasks ({project.tasks.filter((t) => !t.done).length})
           </button>
+          <button className={panel === "chat" ? "active" : ""} onClick={() => setPanel("chat")}>Chat</button>
         </div>
-        {panel === "tasks" ? (
+        {panel === "chat" ? (
+          <ChatPanel key={project.id} projectId={project.id} />
+        ) : panel === "tasks" ? (
           <TasksPanel
             key={selBlock?.id ?? "none"}
             tasks={project.tasks}
             blocks={project.blocks}
             focusBlockId={selBlock?.id ?? null}
             onShowBlock={focusBlock}
+            onSuggest={async () => {
+              const res = await api.aiTasks(project.id);
+              setProject((p) => p && { ...p, tasks: [...p.tasks, ...res.tasks] });
+              return res.notes;
+            }}
             onAdd={async (title, area, blockId) => {
               try {
                 putTask(await api.addTask(project.id, title, area, blockId));

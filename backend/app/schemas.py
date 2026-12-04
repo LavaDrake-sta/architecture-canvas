@@ -112,3 +112,18 @@ class AIDrawOut(BaseModel):
     notes: str
     added_blocks: int
     added_edges: int
+
+
+class ChatIn(BaseModel):
+    content: str = Field(min_length=1, max_length=8000)
+
+
+class ChatMessageOut(ORM):
+    id: str
+    role: str
+    content: str
+
+
+class AITasksOut(BaseModel):
+    tasks: list[TaskOut]
+    notes: str

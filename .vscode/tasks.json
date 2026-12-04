@@ -58,9 +58,9 @@
       "label": "Backend: test",
       "type": "shell",
       "windows": {
-        "command": ".venv\\Scripts\\python -m tests.test_ai_draw"
+        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }"
       },
-      "command": ".venv/bin/python -m tests.test_ai_draw",
+      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },

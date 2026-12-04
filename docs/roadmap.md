@@ -42,5 +42,6 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 
 ## Phase 4 status (started early)
 - [x] Tasks tab: add (area + linked block), check off, filter open/all, progress bar, jump to block
-- [ ] Generate tasks from blocks automatically
-- [ ] Claude status chat + security review
+- [x] "Suggest tasks with AI": Claude turns the diagram into an ordered task list
+- [x] Chat tab: talk to Claude about the project; it sees the diagram and tasks; history is saved
+- [ ] Claude reports progress on its own work (needs phase 3)
