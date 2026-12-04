@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
@@ -10,6 +10,13 @@ engine = create_engine(
     pool_pre_ping=True,
     connect_args={"check_same_thread": False} if _sqlite else {},
 )
+if _sqlite:
+    # SQLite ignores foreign keys (and ON DELETE CASCADE) unless this is switched on per connection.
+    @event.listens_for(engine, "connect")
+    def _fk_on(dbapi_conn, _record):
+        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+
+
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 

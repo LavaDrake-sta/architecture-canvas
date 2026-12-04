@@ -50,7 +50,17 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json" },
     ...init,
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const text = await res.text();
+    let detail = text;
+    try {
+      const body = JSON.parse(text);
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(`${res.status}: ${detail}`);
+  }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -67,6 +77,12 @@ export const api = {
     if (!res.ok) throw new Error(`${res.status}`);
     return res.text();
   },
+
+  aiDraw: (id: string, mode: "replace" | "complete", instructions = "") =>
+    req<{ project: Project; notes: string; added_blocks: number; added_edges: number }>(
+      `/projects/${id}/ai/draw`,
+      json("POST", { mode, instructions })
+    ),
 
   addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
     req<Block>(`/projects/${pid}/blocks`, json("POST", b)),

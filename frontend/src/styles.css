@@ -74,3 +74,15 @@ button, input, select, textarea { font: inherit; }
 .modal-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #111827; color: #fff; }
 .modal-head strong { flex: 1; }
 .modal pre { margin: 0; padding: 16px; overflow: auto; white-space: pre-wrap; font-size: 13px; }
+
+/* AI Draw */
+.ai-modal { width: min(600px, 92vw); }
+.ai-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.ai-body h4 { margin: 0; }
+.ai-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ai-mode { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; cursor: pointer; }
+.ai-mode.active { border-color: #4f46e5; background: #eef2ff; }
+.ai-mode.disabled { opacity: .5; cursor: not-allowed; }
+.ai-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 8px 10px; border-radius: 6px; }
+.ai-notes { white-space: pre-wrap; margin: 0; line-height: 1.5; }
+.ai-go { align-self: flex-end; color: #fff; }

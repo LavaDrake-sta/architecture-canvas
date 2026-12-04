@@ -64,7 +64,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
     repo_url: Mapped[str | None] = mapped_column(String(500))
-    default_model: Mapped[str] = mapped_column(String(80), default="claude-sonnet")
+    default_model: Mapped[str] = mapped_column(String(80), default="claude-sonnet-5-5")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

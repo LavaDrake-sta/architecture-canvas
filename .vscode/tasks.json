@@ -5,30 +5,42 @@
       "label": "1. Database: start Postgres (Docker)",
       "type": "shell",
       "command": "docker compose up -d db",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": []
     },
     {
       "label": "2. Backend: install",
       "type": "shell",
-      "windows": { "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt" },
+      "windows": {
+        "command": "python -m venv .venv; .venv\\Scripts\\python -m pip install -r requirements.txt"
+      },
       "command": "python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt",
-      "options": { "cwd": "${workspaceFolder}/backend" },
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
       "problemMatcher": []
     },
     {
       "label": "3. Frontend: install",
       "type": "shell",
       "command": "npm install",
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
       "problemMatcher": []
     },
     {
       "label": "4. Backend: run",
       "type": "shell",
-      "windows": { "command": ".venv\\Scripts\\python -m uvicorn app.main:app --reload" },
+      "windows": {
+        "command": ".venv\\Scripts\\python -m uvicorn app.main:app --reload"
+      },
       "command": ".venv/bin/python -m uvicorn app.main:app --reload",
-      "options": { "cwd": "${workspaceFolder}/backend" },
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
@@ -36,14 +48,40 @@
       "label": "5. Frontend: run",
       "type": "shell",
       "command": "npm run dev",
-      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "options": {
+        "cwd": "${workspaceFolder}/frontend"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
     {
+      "label": "Backend: test",
+      "type": "shell",
+      "windows": {
+        "command": ".venv\\Scripts\\python -m tests.test_ai_draw"
+      },
+      "command": ".venv/bin/python -m tests.test_ai_draw",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Run app (backend + frontend)",
-      "dependsOn": ["4. Backend: run", "5. Frontend: run"],
+      "dependsOn": [
+        "4. Backend: run",
+        "5. Frontend: run"
+      ],
       "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Git: commit & push (message from .git/NEXT_COMMIT_MSG)",
+      "type": "shell",
+      "command": "git add -A; git commit -F .git/NEXT_COMMIT_MSG; git push",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": []
     }
   ]

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..db import get_db
+from .. import ai
 from ..spec import project_to_spec
 
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -148,3 +149,67 @@ def update_task(project_id: str, task_id: str, body: schemas.TaskPatch, db: Sess
     db.commit()
     db.refresh(t)
     return t
+
+
+# ---- AI Draw ----
+@router.post("/{project_id}/ai/draw", response_model=schemas.AIDrawOut)
+def ai_draw(project_id: str, body: schemas.AIDrawIn, db: Session = Depends(get_db)):
+    p = _project(db, project_id)
+    result = ai.draw(p, body.mode, body.instructions)
+
+    if body.mode == "replace":
+        for e in list(p.edges):
+            db.delete(e)
+        db.flush()  # edges first, so the block delete below doesn't race the DB cascade
+        for b in list(p.blocks):
+            db.delete(b)
+        db.flush()
+        top = 0.0
+    else:
+        top = max((b.y for b in p.blocks), default=-ai.ROW_H) + ai.ROW_H * 1.5
+
+    valid_kinds = {k.value for k in models.BlockKind}
+    raw_blocks = [b for b in result.get("blocks", []) if b.get("kind") in valid_kinds and b.get("name")]
+    positions = ai.layout([b["kind"] for b in raw_blocks], top=top)
+
+    key_to_id: dict[str, str] = {b.id: b.id for b in p.blocks} if body.mode == "complete" else {}
+    for raw, (x, y) in zip(raw_blocks, positions):
+        blk = models.Block(
+            project_id=p.id,
+            kind=models.BlockKind(raw["kind"]),
+            name=str(raw["name"])[:120],
+            tech=(raw.get("tech") or None),
+            description=raw.get("description", ""),
+            operations=[str(o) for o in raw.get("operations", [])],
+            x=x,
+            y=y,
+        )
+        db.add(blk)
+        db.flush()
+        key_to_id[str(raw.get("key", blk.id))] = blk.id
+
+    added_edges = 0
+    seen = {(e.source_id, e.target_id) for e in p.edges} if body.mode == "complete" else set()
+    for raw in result.get("edges", []):
+        src, dst = key_to_id.get(str(raw.get("from"))), key_to_id.get(str(raw.get("to")))
+        if not src or not dst or src == dst or (src, dst) in seen:
+            continue
+        seen.add((src, dst))
+        db.add(models.Edge(
+            project_id=p.id,
+            source_id=src,
+            target_id=dst,
+            label=str(raw.get("label", ""))[:120],
+            protocol=(raw.get("protocol") or None),
+            description=raw.get("description", ""),
+        ))
+        added_edges += 1
+
+    db.commit()
+    db.expire_all()
+    return {
+        "project": schemas.ProjectOut.model_validate(_project(db, project_id)),
+        "notes": result.get("notes", ""),
+        "added_blocks": len(raw_blocks),
+        "added_edges": added_edges,
+    }

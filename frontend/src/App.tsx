@@ -5,6 +5,7 @@ import {
 } from "@xyflow/react";
 import { LuFileText, LuPlus, LuSparkles } from "react-icons/lu";
 import { api, type ApiEdge, type Block, type BlockKind, type Project, type ProjectSummary } from "./api";
+import { AiDrawDialog } from "./components/AiDrawDialog";
 import { BlockNode, type BlockNodeType } from "./components/BlockNode";
 import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
@@ -41,6 +42,8 @@ function Editor() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
   const [spec, setSpec] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
 
   const pid = project?.id;
   const selectedNode = nodes.find((n) => n.selected);
@@ -48,17 +51,22 @@ function Editor() {
 
   const fail = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
 
+  // Show a project on the canvas and zoom to fit it (never closer than 100%).
+  const show = useCallback((p: Project) => {
+    setProject(p);
+    setNodes(p.blocks.map(toNode));
+    setEdges(p.edges.map(toEdge));
+    setTimeout(() => flow.fitView({ maxZoom: 1, padding: 0.2, duration: 200 }), 50);
+  }, [setNodes, setEdges, flow]);
+
   const open = useCallback(async (id: string) => {
     try {
-      const p = await api.getProject(id);
-      setProject(p);
-      setNodes(p.blocks.map(toNode));
-      setEdges(p.edges.map(toEdge));
+      show(await api.getProject(id));
       localStorage.setItem("lastProject", id);
     } catch (err) {
       fail(err);
     }
-  }, [setNodes, setEdges]);
+  }, [show]);
 
   // StrictMode runs effects twice in development; load (and maybe create) only once.
   const started = useRef(false);
@@ -111,7 +119,20 @@ function Editor() {
   // ---- actions ----
   const addBlock = async (kind: BlockKind, at?: { x: number; y: number }) => {
     if (!project) return;
-    const pos = at ?? flow.screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+    let pos = at;
+    if (!pos) {
+      // Middle of the visible canvas, then a 4 x 3 grid of slots so new blocks don't stack.
+      const r = canvasRef.current?.getBoundingClientRect();
+      const center = flow.screenToFlowPosition({
+        x: r ? r.left + r.width / 2 : window.innerWidth / 2,
+        y: r ? r.top + r.height / 2 : window.innerHeight / 2,
+      });
+      const n = project.blocks.length % 12;
+      pos = {
+        x: center.x - 95 + ((n % 4) - 1.5) * 220,
+        y: center.y - 40 + (Math.floor(n / 4) - 1) * 130,
+      };
+    }
     try {
       const b = await api.addBlock(project.id, { kind, name: uniqueName(kind, project.blocks), x: pos.x, y: pos.y });
       putBlock(b);
@@ -212,7 +233,7 @@ function Editor() {
         <button className="btn" onClick={newProject}><LuPlus size={14} /> New project</button>
         <div className="spacer" />
         <button className="btn" onClick={showSpec} title="See the prompt Claude will get"><LuFileText size={14} /> Prompt</button>
-        <button className="btn primary" disabled title="Coming in phase 2"><LuSparkles size={14} /> AI Draw</button>
+        <button className="btn primary" onClick={() => setAiOpen(true)} title="Let Claude draw or complete the diagram"><LuSparkles size={14} /> AI Draw</button>
       </header>
 
       <aside className="left">
@@ -228,7 +249,7 @@ function Editor() {
         />
       </aside>
 
-      <main className="canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
+      <main ref={canvasRef} className="canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -242,6 +263,7 @@ function Editor() {
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={["Delete", "Backspace"]}
           fitView
+          fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
         >
           <Background gap={20} />
           <Controls />
@@ -274,7 +296,7 @@ function Editor() {
           />
         ) : (
           <ProjectProperties
-            key={project.id}
+            key={`${project.id}:${project.description}`}
             project={project}
             onSave={async (patch) => {
               try {
@@ -291,6 +313,22 @@ function Editor() {
 
       {error && (
         <div className="toast" onClick={() => setError(null)}>{error} <span className="muted">(click to close)</span></div>
+      )}
+
+      {aiOpen && (
+        <AiDrawDialog
+          project={project}
+          onClose={() => setAiOpen(false)}
+          onSaveDescription={async (description) => {
+            const p = await api.updateProject(project.id, { description });
+            setProject((cur) => cur && { ...cur, description: p.description });
+          }}
+          onDraw={async (mode, instructions) => {
+            const res = await api.aiDraw(project.id, mode, instructions);
+            show(res.project);
+            return res.notes;
+          }}
+        />
       )}
 
       {spec !== null && (

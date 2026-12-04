@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from .models import BlockKind, TaskArea
@@ -97,3 +99,16 @@ class ProjectOut(ProjectSummary):
     blocks: list[BlockOut]
     edges: list[EdgeOut]
     tasks: list[TaskOut]
+
+
+# ---- AI ----
+class AIDrawIn(BaseModel):
+    mode: Literal["replace", "complete"] = "replace"
+    instructions: str = ""
+
+
+class AIDrawOut(BaseModel):
+    project: ProjectOut
+    notes: str
+    added_blocks: int
+    added_edges: int

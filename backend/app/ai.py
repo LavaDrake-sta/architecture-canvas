@@ -1,0 +1,149 @@
+"""AI Draw: Claude turns the system description into blocks and connections.
+
+Two modes:
+- "replace":  draw the whole diagram from the project description (clears the canvas)
+- "complete": keep what is on the canvas and add what Claude thinks is missing
+"""
+from typing import Literal
+
+from fastapi import HTTPException
+
+from .config import settings
+from .models import BlockKind, Project
+from .spec import project_to_spec
+
+Mode = Literal["replace", "complete"]
+
+KINDS = [k.value for k in BlockKind]
+
+DIAGRAM_TOOL = {
+    "name": "submit_diagram",
+    "description": "Submit the architecture diagram as component blocks and the connections between them.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "blocks": {
+                "type": "array",
+                "description": "Components to ADD to the canvas.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "key": {"type": "string", "description": "Short unique id for this new block, e.g. 'b1'."},
+                        "kind": {"type": "string", "enum": KINDS},
+                        "name": {"type": "string", "description": "Short kebab-case name, e.g. 'orders-db'."},
+                        "tech": {"type": "string", "description": "Suggested technology, e.g. 'PostgreSQL'."},
+                        "description": {"type": "string", "description": "One or two sentences: what it is and why."},
+                        "operations": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "3-6 concrete things this component must do.",
+                        },
+                    },
+                    "required": ["key", "kind", "name", "description", "operations"],
+                },
+            },
+            "edges": {
+                "type": "array",
+                "description": "Connections to ADD. 'from'/'to' are keys of new blocks or ids of existing blocks.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "from": {"type": "string"},
+                        "to": {"type": "string"},
+                        "label": {"type": "string", "description": "2-4 words, e.g. 'reads orders'."},
+                        "protocol": {"type": "string", "description": "REST, SQL, gRPC, event, WebSocket..."},
+                        "description": {"type": "string"},
+                    },
+                    "required": ["from", "to", "label"],
+                },
+            },
+            "notes": {
+                "type": "string",
+                "description": "Short notes for the user: assumptions made, what was added and why, open questions.",
+            },
+        },
+        "required": ["blocks", "edges", "notes"],
+    },
+}
+
+SYSTEM = """You are a senior software architect working inside a visual architecture editor.
+The user designs systems as blocks (components) connected by edges. Block kinds: """ + ", ".join(KINDS) + """.
+Design pragmatic, secure architectures sized to what the user described - no over-engineering.
+Always include authentication where users log in, and keep databases behind backends/APIs (never connect a frontend straight to a database).
+Answer only by calling the submit_diagram tool."""
+
+
+def _model_for(project: Project) -> str:
+    m = (project.default_model or "").strip()
+    # Accept full model ids stored on the project; otherwise use the server default.
+    return m if m.startswith("claude-") and any(c.isdigit() for c in m) else settings.ai_model
+
+
+def _prompt(project: Project, mode: Mode, instructions: str) -> str:
+    extra = f"\n\nExtra instructions from the user:\n{instructions.strip()}" if instructions.strip() else ""
+    if mode == "replace":
+        desc = project.description.strip() or "(no description given)"
+        return (
+            f"Design the architecture for this system.\n\nSystem name: {project.name}\n\nDescription:\n{desc}"
+            f"{extra}\n\nReturn every block and connection the system needs."
+        )
+    existing = "\n".join(f"- id={b.id} kind={b.kind.value} name={b.name}" for b in project.blocks) or "(empty)"
+    return (
+        "Here is the user's current diagram:\n\n"
+        f"{project_to_spec(project)}\n"
+        f"Existing block ids (use these ids in edges to connect to existing blocks):\n{existing}"
+        f"{extra}\n\n"
+        "Add ONLY what is missing for this system to work well and securely: new blocks and new connections. "
+        "Do not repeat existing blocks or connections. If nothing important is missing, return empty lists and say so in notes."
+    )
+
+
+def draw(project: Project, mode: Mode, instructions: str = "") -> dict:
+    if not settings.anthropic_api_key:
+        raise HTTPException(400, "ANTHROPIC_API_KEY is missing. Add it to the .env file in the project root and restart the backend.")
+    try:
+        import anthropic
+    except ImportError:
+        raise HTTPException(500, "The 'anthropic' package is not installed. Run the '2. Backend: install' task again.")
+
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    try:
+        msg = client.messages.create(
+            model=_model_for(project),
+            max_tokens=8000,
+            system=SYSTEM,
+            tools=[DIAGRAM_TOOL],
+            tool_choice={"type": "tool", "name": "submit_diagram"},
+            messages=[{"role": "user", "content": _prompt(project, mode, instructions)}],
+        )
+    except anthropic.APIError as e:
+        raise HTTPException(502, f"Claude API error: {e}")
+
+    for part in msg.content:
+        if part.type == "tool_use" and part.name == "submit_diagram":
+            return part.input
+    raise HTTPException(502, "Claude did not return a diagram.")
+
+
+# ---- layout: rows by architectural tier, left to right ----
+TIER = {
+    "frontend": 0, "external": 0,
+    "gateway": 1, "auth": 1, "api": 1,
+    "backend": 2, "worker": 2, "queue": 2,
+    "database": 3, "cache": 3, "storage": 3,
+}
+COL_W, ROW_H = 260, 190
+
+
+def layout(kinds: list[str], top: float = 0, left: float = 0) -> list[tuple[float, float]]:
+    """Return an (x, y) for each kind, grouped into rows by tier and centred per row."""
+    rows: dict[int, list[int]] = {}
+    for i, k in enumerate(kinds):
+        rows.setdefault(TIER.get(k, 2), []).append(i)
+    widest = max((len(v) for v in rows.values()), default=1)
+    pos: list[tuple[float, float]] = [(0.0, 0.0)] * len(kinds)
+    for r, (tier, idxs) in enumerate(sorted(rows.items())):
+        offset = (widest - len(idxs)) * COL_W / 2
+        for c, i in enumerate(idxs):
+            pos[i] = (left + offset + c * COL_W, top + r * ROW_H)
+    return pos

@@ -17,9 +17,9 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Data model: Project, Block, Edge, Task, Member, User (`backend/app/models.py`)
 - [x] REST API for projects/blocks/edges/tasks + spec export
 - [x] Minimal React Flow shell
-- [ ] Run locally end-to-end
+- [x] Run locally end-to-end (SQLite by default, Postgres optional)
 
-## Phase 1 status (code written, not yet run)
+## Phase 1 status
 - [x] Palette with a logo per component type (drag onto canvas or click)
 - [x] Custom block nodes: logo, type colour, name, technology, operation count
 - [x] Layers panel: blocks grouped by type, click to focus, double-click to rename, delete
@@ -29,5 +29,13 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] "Prompt" button shows the spec Claude will receive (copyable)
 - [ ] Shared cloud Postgres for desktop + laptop
 - [ ] Undo/redo, multi-select actions
-- [ ] GitHub repo + first commit
+- [x] GitHub repo (private) + first commit
 - [ ] Auth (decided: GitHub OAuth in phase 3; single local user until then)
+
+## Phase 2 status
+- [x] Diagram -> prompt (`GET /projects/{id}/spec`, "Prompt" button)
+- [x] AI Draw "Claude draws it": whole diagram from the system description (replaces canvas)
+- [x] AI Draw "Complete my drawing": keeps the user's blocks, adds what is missing
+- [x] Auto layout by tier (UI -> gateway/API/auth -> services -> data)
+- [ ] Needs ANTHROPIC_API_KEY in `.env` to run (model: AI_MODEL, default claude-sonnet-5-5)
+- [ ] Per-project model choice in the UI (phase 5)
