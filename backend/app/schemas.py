@@ -1,0 +1,99 @@
+from pydantic import BaseModel, ConfigDict, Field
+
+from .models import BlockKind, TaskArea
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---- blocks ----
+class BlockIn(BaseModel):
+    kind: BlockKind
+    name: str = Field(min_length=1, max_length=120)
+    description: str = ""
+    operations: list[str] = []
+    tech: str | None = None
+    x: float = 0
+    y: float = 0
+
+
+class BlockPatch(BaseModel):
+    kind: BlockKind | None = None
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = None
+    operations: list[str] | None = None
+    tech: str | None = None
+    x: float | None = None
+    y: float | None = None
+
+
+class BlockOut(ORM, BlockIn):
+    id: str
+
+
+# ---- edges ----
+class EdgeIn(BaseModel):
+    source_id: str
+    target_id: str
+    label: str = ""
+    description: str = ""
+    protocol: str | None = None
+
+
+class EdgePatch(BaseModel):
+    label: str | None = None
+    description: str | None = None
+    protocol: str | None = None
+
+
+class EdgeOut(ORM, EdgeIn):
+    id: str
+
+
+# ---- tasks ----
+class TaskIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    area: TaskArea = TaskArea.backend
+    block_id: str | None = None
+
+
+class TaskPatch(BaseModel):
+    title: str | None = None
+    area: TaskArea | None = None
+    done: bool | None = None
+    branch: str | None = None
+
+
+class TaskOut(ORM, TaskIn):
+    id: str
+    done: bool
+    branch: str | None
+
+
+# ---- projects ----
+class ProjectIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = ""
+    repo_url: str | None = None
+
+
+class ProjectPatch(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    repo_url: str | None = None
+    default_model: str | None = None
+
+
+class ProjectSummary(ORM):
+    id: str
+    name: str
+    description: str
+
+
+class ProjectOut(ProjectSummary):
+    repo_url: str | None
+    default_model: str
+    blocks: list[BlockOut]
+    edges: list[EdgeOut]
+    tasks: list[TaskOut]

@@ -1,0 +1,82 @@
+export type BlockKind =
+  | "frontend" | "backend" | "api" | "database" | "cache" | "queue"
+  | "auth" | "storage" | "worker" | "gateway" | "external";
+
+export type Block = {
+  id: string;
+  kind: BlockKind;
+  name: string;
+  description: string;
+  operations: string[];
+  tech: string | null;
+  x: number;
+  y: number;
+};
+
+export type ApiEdge = {
+  id: string;
+  source_id: string;
+  target_id: string;
+  label: string;
+  description: string;
+  protocol: string | null;
+};
+
+export type Task = {
+  id: string;
+  title: string;
+  area: string;
+  done: boolean;
+  block_id: string | null;
+  branch: string | null;
+};
+
+export type ProjectSummary = { id: string; name: string; description: string };
+
+export type Project = ProjectSummary & {
+  repo_url: string | null;
+  default_model: string;
+  blocks: Block[];
+  edges: ApiEdge[];
+  tasks: Task[];
+};
+
+export type BlockPatch = Partial<Omit<Block, "id">>;
+export type EdgePatch = Partial<Pick<ApiEdge, "label" | "description" | "protocol">>;
+export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "repo_url" | "default_model">>;
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+export const api = {
+  listProjects: () => req<ProjectSummary[]>("/projects"),
+  createProject: (name: string, description = "") => req<Project>("/projects", json("POST", { name, description })),
+  getProject: (id: string) => req<Project>(`/projects/${id}`),
+  updateProject: (id: string, patch: ProjectPatch) => req<Project>(`/projects/${id}`, json("PATCH", patch)),
+  deleteProject: (id: string) => req<void>(`/projects/${id}`, { method: "DELETE" }),
+  getSpec: async (id: string) => {
+    const res = await fetch(`/api/projects/${id}/spec`);
+    if (!res.ok) throw new Error(`${res.status}`);
+    return res.text();
+  },
+
+  addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
+    req<Block>(`/projects/${pid}/blocks`, json("POST", b)),
+  updateBlock: (pid: string, bid: string, patch: BlockPatch) =>
+    req<Block>(`/projects/${pid}/blocks/${bid}`, json("PATCH", patch)),
+  deleteBlock: (pid: string, bid: string) => req<void>(`/projects/${pid}/blocks/${bid}`, { method: "DELETE" }),
+
+  addEdge: (pid: string, source_id: string, target_id: string) =>
+    req<ApiEdge>(`/projects/${pid}/edges`, json("POST", { source_id, target_id })),
+  updateEdge: (pid: string, eid: string, patch: EdgePatch) =>
+    req<ApiEdge>(`/projects/${pid}/edges/${eid}`, json("PATCH", patch)),
+  deleteEdge: (pid: string, eid: string) => req<void>(`/projects/${pid}/edges/${eid}`, { method: "DELETE" }),
+};
