@@ -123,6 +123,14 @@
 6. **בטיחות:** ריצה שנכשלה נשמרת כ-commit בשם "WIP" בבראנץ' של קלוד. ריצה שבוטלה נמחקת. ה-main שלך לא משתנה בשום מקרה. ריצה שהייתה באמצע כשהשרת עלה מחדש מסומנת כנכשלה.
 7. `tests/test_runs.py` בודק את כל הזרימה עם `fake_claude.py` במקום Claude Code האמיתי.
 
+### יא. טרמינל אמיתי בתוך הדף
+1. כפתור **Terminal** בבר העליון פותח את `components/TerminalPanel.tsx` מתחת לקנבס. הטרמינל עצמו הוא **xterm.js**, אותה ספרייה ש-VS Code משתמש בה.
+2. הדפדפן פותח **WebSocket** אל `/api/projects/{id}/terminal`. ‏Vite מעביר אותו לשרת (`ws: true` ב-`vite.config.ts`).
+3. `routers/terminal.py` בודק שה-Origin הוא האתר שלנו. זה חשוב כי WebSocket לא מוגן ב-CORS, ובלי הבדיקה כל אתר שפתוח בדפדפן היה יכול להריץ פקודות במחשב. אחר כך הוא בוחר תיקייה: תיקיית הפרויקט אם יש, ואחרת `~/ArchitectureCanvasProjects`.
+4. `terminal.py` מפעיל PowerShell בתוך **pseudo-terminal**: ‏ConPTY דרך `pywinpty` ב-Windows, ו-`pty` ב-Linux/Mac. ‏thread אחד קורא פלט ומעביר לדפדפן, והקלדות חוזרות כ-JSON ‏`{type:"input"}`. שינוי גודל החלון נשלח כ-`{type:"resize"}`.
+5. הסביבה של הטרמינל לא כוללת את `ANTHROPIC_API_KEY` ו-`GITHUB_TOKEN`, כדי שהמפתחות לא יודפסו בטעות. ‏`claude` ו-`gh` משתמשים בהתחברות הרגילה שלך.
+6. הטרמינל עובד רק כשהשרת רץ על המחשב שלך (127.0.0.1). אם האפליקציה תעלה לשרת ציבורי, צריך לכבות אותו או להוסיף התחברות.
+
 ### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
@@ -141,6 +149,8 @@
 | `app/routers/git.py` | נקודות ה-API של לשונית Git |
 | `app/runner.py` | Build with Claude: בראנץ', הרצת Claude Code, יומן, commit, ‏push ו-PR |
 | `app/routers/runs.py` | התחלה, מעקב וביטול של ריצות |
+| `app/terminal.py` | טרמינל: PowerShell בתוך pty, וגשר בינו לבין ה-WebSocket |
+| `app/routers/terminal.py` | נקודת ה-WebSocket של הטרמינל ובדיקת Origin |
 | `app/models.py` | טבלאות (SQLAlchemy) |
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
@@ -165,6 +175,7 @@
 | `components/ChatPanel.tsx` | הצ'אט |
 | `components/BuildDialog.tsx` | חלון Build with Claude: בחירה, יומן חי, דוח וקישור ל-PR |
 | `components/GitPanel.tsx` | לשונית Git: ריפו, סנכרון CLAUDE.md, pull/push, יומן פעולות, Claude Project kit |
+| `components/TerminalPanel.tsx` | הטרמינל בתחתית הקנבס (xterm.js + WebSocket) |
 | `components/AiDrawDialog.tsx` | חלון AI Draw |
 | `components/ExportMenu.tsx` | תפריט Export |
 | `components/SpecDialog.tsx` | מסמך האפיון: יצירה, תצוגה מקדימה, PDF, ‏Markdown |

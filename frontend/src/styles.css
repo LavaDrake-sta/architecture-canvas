@@ -244,3 +244,14 @@ button, input, select, textarea { font: inherit; }
 .field .check { flex-direction: row; color: #1f2937; font-size: 13px; }
 .check input[type="radio"], .check input[type="checkbox"] { width: auto !important; flex: none; margin: 3px 0 0; }
 .check select { width: auto; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 6px; }
+
+/* terminal drawer at the bottom of the canvas */
+.canvas { display: flex; flex-direction: column; }
+.canvas > .react-flow { flex: 1; min-height: 0; }
+.terminal-panel { height: 300px; flex: none; display: flex; flex-direction: column; background: #0f172a; border-top: 3px solid #1e293b; }
+.terminal-bar { display: flex; align-items: center; gap: 8px; padding: 4px 10px; color: #cbd5e1; font-size: 12px; background: #111827; }
+.terminal-path { flex: 1; color: #64748b; font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+.icon-btn.light { color: #94a3b8; }
+.icon-btn.light:hover { color: #fff; }
+.terminal-box { flex: 1; min-height: 0; padding: 4px 0 0 8px; }
+.btn.active { background: #374151; border-color: #6b7280; }

@@ -3,7 +3,7 @@ import {
   Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
   useEdgesState, useNodesState, useReactFlow, type Connection, type Edge,
 } from "@xyflow/react";
-import { LuCpu, LuFileText, LuHammer, LuPlus, LuSparkles } from "react-icons/lu";
+import { LuCpu, LuFileText, LuHammer, LuPlus, LuSparkles, LuTerminal } from "react-icons/lu";
 import { api, type ApiEdge, type Block, type BlockKind, type BlockPatch, type Project, type ProjectSummary, type Task } from "./api";
 import { AiDrawDialog } from "./components/AiDrawDialog";
 import { BlockNode, GroupNode, type BlockNodeData, type BlockNodeType } from "./components/BlockNode";
@@ -13,6 +13,7 @@ import { TasksPanel } from "./components/TasksPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { GitPanel } from "./components/GitPanel";
 import { BuildDialog } from "./components/BuildDialog";
+import { TerminalPanel } from "./components/TerminalPanel";
 import { ExportMenu } from "./components/ExportMenu";
 import { SpecDialog } from "./components/SpecDialog";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
@@ -145,6 +146,7 @@ function Editor() {
   const [aiOpen, setAiOpen] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const [build, setBuild] = useState<{ taskId: string | null } | null>(null);
+  const [termOpen, setTermOpen] = useState(false);
   const [fitPending, setFitPending] = useState(false);
   const [panel, setPanel] = useState<"props" | "tasks" | "chat" | "git">("props");
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
@@ -468,6 +470,9 @@ function Editor() {
             ))}
           </select>
         </label>
+        <button className={`btn${termOpen ? " active" : ""}`} onClick={() => setTermOpen(!termOpen)} title="A terminal in this project's folder">
+          <LuTerminal size={14} /> Terminal
+        </button>
         <button className="btn" onClick={showSpec} title="See the prompt Claude will get"><LuFileText size={14} /> Prompt</button>
         <ExportMenu project={project} onSpec={() => setSpecOpen(true)} />
         <button className="btn primary" onClick={() => setAiOpen(true)} title="Let Claude draw or complete the diagram"><LuSparkles size={14} /> AI Draw</button>
@@ -517,6 +522,7 @@ function Editor() {
           <Controls />
           <MiniMap pannable zoomable />
         </ReactFlow>
+        {termOpen && <TerminalPanel key={project.id} projectId={project.id} folder={project.local_path} onClose={() => setTermOpen(false)} />}
       </main>
 
       <aside className="right">

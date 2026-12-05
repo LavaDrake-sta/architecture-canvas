@@ -5,3 +5,4 @@ psycopg[binary]>=3.2
 pydantic>=2.7
 pydantic-settings>=2.3
 anthropic>=0.40
+pywinpty>=2.0; sys_platform == "win32"

@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import Base, add_missing_columns, engine
-from .routers import assistant, git, projects, runs
+from .routers import assistant, git, projects, runs, terminal
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ app.include_router(assistant.router)
 app.include_router(assistant.models_router)
 app.include_router(git.router)
 app.include_router(runs.router)
+app.include_router(terminal.router)
 
 
 @app.get("/health")

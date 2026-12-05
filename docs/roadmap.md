@@ -74,7 +74,8 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Branch, ahead/behind, changes, recent commits, pull/push, open folder / VS Code
 - [x] Activity log of every git command (terminal style)
 - [x] Claude Project kit: context file for a claude.ai Project
-- [ ] Real interactive terminal in the page (next)
+- [x] Real interactive terminal in the page (xterm.js + WebSocket + ConPTY/pty, Origin check, secrets stripped)
+- [ ] Run Claude Code builds inside a Docker container (next)
 
 ## Phase 3: Build with Claude (done)
 - [x] Build dialog: selected blocks, a task, or the whole system; focus; extra instructions
