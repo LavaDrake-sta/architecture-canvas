@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LuPlus, LuSparkles, LuTrash2 } from "react-icons/lu";
+import { LuGitBranch, LuHammer, LuPlus, LuSparkles, LuTrash2 } from "react-icons/lu";
 import type { Block, Task, TaskArea } from "../api";
 
 const AREAS: TaskArea[] = ["design", "frontend", "backend", "infra", "security"];
@@ -13,10 +13,11 @@ type Props = {
   onDelete: (task: Task) => void;
   onShowBlock: (id: string) => void;
   onSuggest: () => Promise<string>; // Claude adds tasks; resolves to its notes
+  onBuild: (task: Task) => void; // Claude Code builds this task on a branch
 };
 
 // The project's to-do list: open tasks first, check them off when done.
-export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDelete, onShowBlock, onSuggest }: Props) {
+export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDelete, onShowBlock, onSuggest, onBuild }: Props) {
   const [suggesting, setSuggesting] = useState(false);
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -96,11 +97,15 @@ export function TasksPanel({ tasks, blocks, focusBlockId, onAdd, onToggle, onDel
             <div className="task-title">{t.title}</div>
             <div className="task-meta">
               <span className={`tag tag-${t.area}`}>{t.area}</span>
+              {t.branch && <span className="tag" title={t.branch}><LuGitBranch size={10} /> branch</span>}
               {t.block_id && blockName(t.block_id) && (
                 <button className="link-btn" onClick={() => onShowBlock(t.block_id!)}>{blockName(t.block_id)}</button>
               )}
             </div>
           </div>
+          {!t.done && (
+            <button className="icon-btn build-btn" title="Build this task with Claude" onClick={() => onBuild(t)}><LuHammer size={13} /></button>
+          )}
           <button className="icon-btn" title="Delete task" onClick={() => onDelete(t)}><LuTrash2 size={13} /></button>
         </div>
       ))}

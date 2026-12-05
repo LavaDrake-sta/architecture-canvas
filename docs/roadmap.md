@@ -7,7 +7,7 @@ Pace: near full-time (~25-30 h/week).
 | 0. Foundation | Data model, repo, API CRUD, minimal canvas shell | Dec 4 - Dec 7 |
 | 1. Canvas | Palette with logos, layers panel, rename, properties panel (description + operations), edge descriptions | Dec 8 - Dec 16 |
 | 2. Spec + AI Draw | Diagram -> spec (`GET /projects/{id}/spec`), AI Draw from description, "complete my diagram" | Dec 17 - Dec 21 |
-| 3. Execution | GitHub connect, Claude Agent SDK in Docker, branch per task, PR | Dec 22 - Jan 1 |
+| 3. Execution | GitHub connect, Claude Code on a branch per run, PR | Dec 22 - Jan 1 (done Dec 6) |
 | 4. Tasks + chat | Tasks from blocks, check-off, Claude status chat, security review | Jan 2 - Jan 7 |
 | 5. Settings + team | Model choice, invite/remove members, roles | Jan 8 - Jan 12 |
 
@@ -75,3 +75,13 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Activity log of every git command (terminal style)
 - [x] Claude Project kit: context file for a claude.ai Project
 - [ ] Real interactive terminal in the page (next)
+
+## Phase 3: Build with Claude (done)
+- [x] Build dialog: selected blocks, a task, or the whole system; focus; extra instructions
+- [x] Claude Code runs headless on a new branch (claude/<name>-<time>), with only allowed tools
+- [x] Live log from stream-json events; cancel; one run per project
+- [x] Commit, push, pull request (gh) or compare link; back to the original branch
+- [x] Report posted to the project chat; task gets the branch
+- [x] Uses your Claude login by default (CLAUDE_AUTH=subscription), API key optional
+- [x] End-to-end tested with a fake Claude Code, and once for real
+- [ ] Run Claude Code inside a Docker container for full isolation

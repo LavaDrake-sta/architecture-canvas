@@ -226,3 +226,21 @@ button, input, select, textarea { font: inherit; }
 .term-dim { color: #64748b; }
 .term-ok { color: #4ade80; }
 .term-bad { color: #f87171 !important; }
+
+/* build with Claude */
+.build-modal { width: min(760px, 94vw); max-height: 88vh; }
+.term-body.tall { max-height: 46vh; min-height: 200px; }
+.run-head { display: flex; align-items: center; gap: 8px; }
+.run-dot { width: 9px; height: 9px; border-radius: 50%; background: #9ca3af; display: inline-block; flex: none; }
+.run-dot.running, .run-dot.queued { background: #f59e0b; animation: pulse 1.2s infinite; }
+.run-dot.done { background: #16a34a; }
+.run-dot.failed { background: #dc2626; }
+@keyframes pulse { 50% { opacity: .35; } }
+.run-report { white-space: pre-wrap; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+.run-row { display: flex; align-items: center; gap: 6px; text-align: left; border: none; background: none; padding: 4px 2px; cursor: pointer; font-size: 13px; }
+.run-row:hover { background: #f9fafb; }
+.btn.build { background: #059669; border-color: #059669; }
+.icon-btn.build-btn:hover { color: #059669; }
+.field .check { flex-direction: row; color: #1f2937; font-size: 13px; }
+.check input[type="radio"], .check input[type="checkbox"] { width: auto !important; flex: none; margin: 3px 0 0; }
+.check select { width: auto; padding: 3px 6px; border: 1px solid #d1d5db; border-radius: 6px; }

@@ -3,7 +3,7 @@ import {
   Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
   useEdgesState, useNodesState, useReactFlow, type Connection, type Edge,
 } from "@xyflow/react";
-import { LuCpu, LuFileText, LuPlus, LuSparkles } from "react-icons/lu";
+import { LuCpu, LuFileText, LuHammer, LuPlus, LuSparkles } from "react-icons/lu";
 import { api, type ApiEdge, type Block, type BlockKind, type BlockPatch, type Project, type ProjectSummary, type Task } from "./api";
 import { AiDrawDialog } from "./components/AiDrawDialog";
 import { BlockNode, GroupNode, type BlockNodeData, type BlockNodeType } from "./components/BlockNode";
@@ -12,6 +12,7 @@ import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
 import { ChatPanel } from "./components/ChatPanel";
 import { GitPanel } from "./components/GitPanel";
+import { BuildDialog } from "./components/BuildDialog";
 import { ExportMenu } from "./components/ExportMenu";
 import { SpecDialog } from "./components/SpecDialog";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
@@ -143,6 +144,7 @@ function Editor() {
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
+  const [build, setBuild] = useState<{ taskId: string | null } | null>(null);
   const [fitPending, setFitPending] = useState(false);
   const [panel, setPanel] = useState<"props" | "tasks" | "chat" | "git">("props");
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
@@ -243,6 +245,13 @@ function Editor() {
     setProject((p) => p && { ...p, edges: p.edges.filter((e) => !gone.has(e.id)) });
     setEdges((es) => es.filter((e) => !gone.has(e.id)));
   };
+
+  // After a Claude run: tasks may have a branch now (chat reloads itself when opened).
+  const reloadTasks = useCallback(async () => {
+    if (!pid) return;
+    const p = await api.getProject(pid).catch(() => null);
+    if (p) setProject((cur) => cur && { ...cur, tasks: p.tasks });
+  }, [pid]);
 
   const putTask = (t: Task) =>
     setProject((p) => p && { ...p, tasks: p.tasks.some((x) => x.id === t.id) ? p.tasks.map((x) => (x.id === t.id ? t : x)) : [...p.tasks, t] });
@@ -462,6 +471,9 @@ function Editor() {
         <button className="btn" onClick={showSpec} title="See the prompt Claude will get"><LuFileText size={14} /> Prompt</button>
         <ExportMenu project={project} onSpec={() => setSpecOpen(true)} />
         <button className="btn primary" onClick={() => setAiOpen(true)} title="Let Claude draw or complete the diagram"><LuSparkles size={14} /> AI Draw</button>
+        <button className="btn build" onClick={() => setBuild({ taskId: null })} title="Claude Code builds the selected blocks, a task or the whole system on a new branch">
+          <LuHammer size={14} /> Build
+        </button>
       </header>
 
       <aside className="left">
@@ -499,6 +511,7 @@ function Editor() {
           deleteKeyCode={["Delete", "Backspace"]}
           fitView
           fitViewOptions={{ maxZoom: 1, padding: 0.2 }}
+          minZoom={0.15}
         >
           <Background gap={20} />
           <Controls />
@@ -533,6 +546,7 @@ function Editor() {
             blocks={project.blocks}
             focusBlockId={selBlock?.id ?? null}
             onShowBlock={focusBlock}
+            onBuild={(t) => setBuild({ taskId: t.id })}
             onSuggest={async () => {
               const res = await api.aiTasks(project.id);
               setProject((p) => p && { ...p, tasks: [...p.tasks, ...res.tasks] });
@@ -613,6 +627,16 @@ function Editor() {
       )}
 
       {specOpen && <SpecDialog project={project} onClose={() => setSpecOpen(false)} />}
+
+      {build && (
+        <BuildDialog
+          project={project}
+          selectedBlockIds={nodes.filter((n) => n.selected).map((n) => n.id)}
+          taskId={build.taskId}
+          onClose={() => setBuild(null)}
+          onFinished={reloadTasks}
+        />
+      )}
 
       {aiOpen && (
         <AiDrawDialog

@@ -110,6 +110,19 @@
 - **Claude Project kit:** מוריד קובץ הקשר (`... - Claude context.md`) ופותח את claude.ai/projects. מעלים את הקובץ ל-Project בעצמך, כי ל-claude.ai Projects אין API.
 - **Folder / VS Code:** פותחים את התיקייה בסייר הקבצים או ב-VS Code.
 
+### י. Build with Claude: קלוד כותב את הקוד (שלב 3)
+1. `components/BuildDialog.tsx`: בוחרים מה לבנות (קוביות שנבחרו, מטלה, או כל המערכת), מיקוד (backend, ‏frontend וכו') והוראות. אפשר להתחיל גם מכפתור הפטיש ליד מטלה.
+2. `routers/runs.py` → `start_run()` יוצר רשומת `Run`, ו-`runner.build_prompt()` בונה את הפרומט: מפרט הקוביות שנבחרו (`spec.py`), המטלה, וכללים (לעבוד רק בריפו, לא לעשות commit, להוסיף בדיקות, לסיים ב-`## Report`).
+3. `runner.execute()` רץ ב-thread נפרד:
+   - בודק שהריפו נקי, יוצר בראנץ' `claude/<שם>-<זמן>` ומסנכרן את `CLAUDE.md`.
+   - מריץ את **Claude Code** (`claude -p --output-format stream-json`) בתיקיית הפרויקט. הפרומט עובר דרך stdin.
+   - כל אירוע JSON שחוזר הופך לשורה קריאה ביומן (`_describe_event`): 🛠 על כלי שהופעל, 💬 על טקסט, ⚠ על שגיאה.
+   - בסוף: commit, ‏push, ‏PR (עם `gh`, או קישור compare אם הוא לא מותקן), חזרה לבראנץ' המקורי, והדוח של קלוד נשלח לצ'אט.
+4. **הרשאות:** Claude Code יכול לערוך קבצים ולהריץ רק את הפקודות שב-`ALLOWED_TOOLS` (npm, ‏pip, ‏pytest, ‏git status/diff...). כל השאר נחסם, כי במצב `-p` אין מי שיאשר.
+5. **חשבון:** ברירת המחדל היא `CLAUDE_AUTH=subscription`. השרת מסיר את `ANTHROPIC_API_KEY` מהסביבה של Claude Code, כך שהשימוש יורד מהמנוי שלך ולא מהמפתח.
+6. **בטיחות:** ריצה שנכשלה נשמרת כ-commit בשם "WIP" בבראנץ' של קלוד. ריצה שבוטלה נמחקת. ה-main שלך לא משתנה בשום מקרה. ריצה שהייתה באמצע כשהשרת עלה מחדש מסומנת כנכשלה.
+7. `tests/test_runs.py` בודק את כל הזרימה עם `fake_claude.py` במקום Claude Code האמיתי.
+
 ### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
@@ -126,6 +139,8 @@
 | `app/tools/copy_db.py` | העתקת כל הנתונים בין מסדי נתונים |
 | `app/gitops.py` | הרצת git ו-gh, יומן הפעולות, כתיבת CLAUDE.md ו-docs/, יצירת ריפו ב-GitHub |
 | `app/routers/git.py` | נקודות ה-API של לשונית Git |
+| `app/runner.py` | Build with Claude: בראנץ', הרצת Claude Code, יומן, commit, ‏push ו-PR |
+| `app/routers/runs.py` | התחלה, מעקב וביטול של ריצות |
 | `app/models.py` | טבלאות (SQLAlchemy) |
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
@@ -148,6 +163,7 @@
 | `components/PropertiesPanel.tsx` | עריכת קוביה / חיבור / פרויקט. שדות טקסט נשמרים כשיוצאים מהם (blur) |
 | `components/TasksPanel.tsx` | מטלות: הוספה, וי, סינון, הצעה מ-AI |
 | `components/ChatPanel.tsx` | הצ'אט |
+| `components/BuildDialog.tsx` | חלון Build with Claude: בחירה, יומן חי, דוח וקישור ל-PR |
 | `components/GitPanel.tsx` | לשונית Git: ריפו, סנכרון CLAUDE.md, pull/push, יומן פעולות, Claude Project kit |
 | `components/AiDrawDialog.tsx` | חלון AI Draw |
 | `components/ExportMenu.tsx` | תפריט Export |
@@ -189,6 +205,8 @@
 | לשנות איך קלוד מצייר | `ai.py`: ‏`SYSTEM`, ‏`DIAGRAM_TOOL`, ‏`_prompt()` |
 | לשנות את מה שקלוד יודע בצ'אט | `ai.py`: ‏`CHAT_SYSTEM`, ‏`_context()` |
 | להחליף מודל | `.env`: ‏`AI_MODEL=...` |
+| לאפשר לקלוד עוד פקודות בזמן Build | `runner.py` → `ALLOWED_TOOLS` |
+| להשתמש במפתח API ב-Build במקום במנוי | `.env`: ‏`CLAUDE_AUTH=api_key` |
 | לשנות את פרקי מסמך האפיון | `ai.py`: ‏`SPEC_SYSTEM` |
 | לשנות את עיצוב ה-PDF | `export/diagramSvg.ts` (כרטיסים), `export/specDoc.ts` (CSS של המסמך) |
 | להוסיף נקודת API | router מתאים + schema + פונקציה ב-`api.ts` |

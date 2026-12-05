@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     # Where new project folders (git repos) are created on this computer
     workspace_dir: str = str(Path.home() / "ArchitectureCanvasProjects")
+    # "Build with Claude": runs Claude Code on this computer
+    claude_cmd: str = "claude"
+    claude_auth: str = "subscription"  # "subscription" = your Claude login, "api_key" = ANTHROPIC_API_KEY
+    run_timeout_min: int = 30
 
 
 settings = Settings()

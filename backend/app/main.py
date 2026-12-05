@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import Base, add_missing_columns, engine
-from .routers import assistant, git, projects
+from .routers import assistant, git, projects, runs
 
 
 @asynccontextmanager
@@ -16,6 +16,14 @@ async def lifespan(app: FastAPI):
     added = add_missing_columns()
     if added:
         print("Added database columns:", ", ".join(added))
+    # Runs can't survive a server restart (they run in a thread of this process).
+    from .db import SessionLocal
+    from .models import Run
+    with SessionLocal() as db:
+        for run in db.query(Run).filter(Run.status.in_(["queued", "running"])):
+            run.status = "failed"
+            run.log = (run.log or "") + "\n✖ The server restarted while this run was in progress."
+        db.commit()
     yield
 
 
@@ -35,6 +43,7 @@ app.include_router(projects.router)
 app.include_router(assistant.router)
 app.include_router(assistant.models_router)
 app.include_router(git.router)
+app.include_router(runs.router)
 
 
 @app.get("/health")

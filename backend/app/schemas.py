@@ -177,3 +177,37 @@ class GitLinkIn(BaseModel):
 class GitSyncIn(BaseModel):
     diagram_svg: str | None = None  # saved as docs/architecture.svg
     push: bool = True
+
+
+# ---- build with Claude ----
+class RunIn(BaseModel):
+    block_ids: list[str] = []  # empty = whole project
+    task_id: str | None = None
+    focus: Literal["all", "backend", "frontend", "design", "infra", "tests"] = "all"
+    instructions: str = Field(default="", max_length=4000)
+    open_pr: bool = True
+
+
+class RunOut(ORM):
+    id: str
+    status: str
+    title: str
+    branch: str | None
+    base_branch: str | None
+    log: str
+    report: str
+    pr_url: str | None
+    files_changed: int
+    cost_usd: float | None
+    task_id: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class RunSummary(ORM):
+    id: str
+    status: str
+    title: str
+    branch: str | None
+    pr_url: str | None
+    created_at: datetime

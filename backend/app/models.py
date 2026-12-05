@@ -8,6 +8,7 @@ Task     - a to-do item, optionally tied to a block, checked off when done
 Member   - who can access a project and with which role
 ChatMessage - the project's conversation with Claude
 SpecDocument - the latest generated specification document, per language
+Run      - one "Build with Claude" job: Claude Code works on a branch of the project's repo
 """
 import enum
 import uuid
@@ -211,3 +212,22 @@ class SpecDocument(Base):
     language: Mapped[str] = mapped_column(String(8))  # "he" or "en"
     content: Mapped[dict] = mapped_column(JSON)  # {title, summary, sections: [...]}
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class Run(Base):
+    __tablename__ = "runs"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[str | None] = mapped_column(ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued, running, done, failed, cancelled
+    title: Mapped[str] = mapped_column(String(200))
+    prompt: Mapped[str] = mapped_column(Text)
+    branch: Mapped[str | None] = mapped_column(String(200))
+    base_branch: Mapped[str | None] = mapped_column(String(200))
+    log: Mapped[str] = mapped_column(Text, default="")
+    report: Mapped[str] = mapped_column(Text, default="")
+    pr_url: Mapped[str | None] = mapped_column(String(500))
+    files_changed: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

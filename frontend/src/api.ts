@@ -68,6 +68,25 @@ export type GitStatus = {
   log: GitLogEntry[];
 };
 
+export type RunStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+export type Run = {
+  id: string;
+  status: RunStatus;
+  title: string;
+  branch: string | null;
+  base_branch: string | null;
+  log: string;
+  report: string;
+  pr_url: string | null;
+  files_changed: number;
+  cost_usd: number | null;
+  task_id: string | null;
+  created_at: string;
+  finished_at: string | null;
+};
+export type RunSummary = Pick<Run, "id" | "status" | "title" | "branch" | "pr_url" | "created_at">;
+export type Focus = "all" | "backend" | "frontend" | "design" | "infra" | "tests";
+
 export type ProjectSummary = { id: string; name: string; description: string };
 
 export type Project = ProjectSummary & {
@@ -153,6 +172,14 @@ export const api = {
     pull: (id: string) => req<GitStatus>(`/projects/${id}/git/pull`, { method: "POST" }),
     push: (id: string) => req<GitStatus>(`/projects/${id}/git/push`, { method: "POST" }),
     open: (id: string, target: "folder" | "vscode") => req<{ ok: boolean }>(`/projects/${id}/git/open?target=${target}`, { method: "POST" }),
+  },
+
+  runs: {
+    list: (pid: string) => req<RunSummary[]>(`/projects/${pid}/runs`),
+    start: (pid: string, body: { block_ids: string[]; task_id: string | null; focus: Focus; instructions: string }) =>
+      req<Run>(`/projects/${pid}/runs`, json("POST", body)),
+    get: (pid: string, rid: string) => req<Run>(`/projects/${pid}/runs/${rid}`),
+    cancel: (pid: string, rid: string) => req<Run>(`/projects/${pid}/runs/${rid}/cancel`, { method: "POST" }),
   },
 
   addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
