@@ -27,7 +27,7 @@
 
 | # | קובץ | למה לקרוא אותו |
 |---|---|---|
-| 1 | `backend/app/models.py` | **הלב.** כל הטבלאות: Project, Block, Edge, Task, Member, ChatMessage. אם מבינים את זה, מבינים את המערכת |
+| 1 | `backend/app/models.py` | **הלב.** כל הטבלאות: Project, Block, Edge, Task, Member, ChatMessage, SpecDocument. אם מבינים את זה, מבינים את המערכת |
 | 2 | `backend/app/schemas.py` | איך הנתונים נראים כשהם עוברים ב-API (מה נכנס, מה יוצא). Pydantic בודק כל קלט |
 | 3 | `backend/app/routers/projects.py` | כל פעולות ה-CRUD: פרויקטים, קוביות, חיבורים, מטלות + AI Draw |
 | 4 | `backend/app/spec.py` | 27 שורות: הופך את הדיאגרמה לטקסט שקלוד קורא |
@@ -39,7 +39,7 @@
 
 ---
 
-## 3. שלושה מסלולים מקצה לקצה
+## 3. ארבעה מסלולים מקצה לקצה
 
 ### א. מוסיפים קוביה (לחיצה על "Database" בפלטה)
 1. `components/Palette.tsx` — הכפתור קורא ל-`onAdd("database")`.
@@ -69,6 +69,18 @@
 
 **הצעת מטלות** (`Suggest tasks with AI` בלשונית Tasks) עובדת אותו דבר: `ai.suggest_tasks()` עם `TASKS_TOOL`, ו-`assistant.py` → `ai_tasks()` מקשר כל מטלה לקוביה לפי השם.
 
+### ד. ייצוא: דיאגרמה ל-PDF ומסמך אפיון
+1. `components/ExportMenu.tsx` — התפריט Export בבר העליון.
+2. **דיאגרמה ל-PDF:** `export/diagramSvg.ts` → `buildDiagramSvg()` בונה SVG משלו (לא צילום מסך): כל קוביה הופכת לכרטיס עם שם, טכנולוגיה, תיאור ו"מה הרכיב עושה".
+   - `layout()` שומר על הסידור מהקנבס אבל מגדיל רווחים, כי הכרטיסים גבוהים יותר.
+   - `wrap()` שובר שורות לפי מדידה אמיתית של הטקסט.
+   - טקסט בעברית מיושר לימין אוטומטית (`isRtl`).
+   - `diagramPrintHtml()` עוטף את זה בעמוד A4 לרוחב עם שם המערכת למעלה, ו-`export/print.ts` → `printHtml()` פותח את חלון ההדפסה של הדפדפן ("Save as PDF").
+3. **מסמך אפיון:** `components/SpecDialog.tsx` → `POST /api/projects/{id}/spec-doc` → `routers/assistant.py` → `ai.write_spec()`.
+   - קלוד עונה דרך `SPEC_TOOL` עם מבנה קבוע: כותרת, תקציר ופרקים (פסקאות, רשימות, טבלאות).
+   - המסמך נשמר בטבלה `SpecDocument`, אחד לכל שפה, כדי שלא יצטרכו לשלם עליו שוב בכל פתיחה.
+   - `export/specDoc.ts` → `specHtml()` הופך אותו לעמוד מעוצב עם הדיאגרמה כאיור 1, ו-`specMarkdown()` לקובץ ‎.md.
+
 ---
 
 ## 4. מפת קבצים מלאה
@@ -82,7 +94,7 @@
 | `app/models.py` | טבלאות (SQLAlchemy) |
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
-| `app/routers/assistant.py` | צ'אט והצעת מטלות |
+| `app/routers/assistant.py` | צ'אט, הצעת מטלות ומסמך אפיון |
 | `app/spec.py` | דיאגרמה ← טקסט (גם לכפתור Prompt וגם להקשר של קלוד) |
 | `app/ai.py` | כל הקריאות לקלוד + `layout()` |
 | `tests/test_ai_draw.py`, `tests/test_assistant.py` | בדיקות שמחליפות את קלוד בתשובה מדומה (לא עולות כסף). מריצים עם המשימה **Backend: test** |
@@ -102,6 +114,11 @@
 | `components/TasksPanel.tsx` | מטלות: הוספה, וי, סינון, הצעה מ-AI |
 | `components/ChatPanel.tsx` | הצ'אט |
 | `components/AiDrawDialog.tsx` | חלון AI Draw |
+| `components/ExportMenu.tsx` | תפריט Export |
+| `components/SpecDialog.tsx` | מסמך האפיון: יצירה, תצוגה מקדימה, PDF, ‏Markdown |
+| `export/diagramSvg.ts` | בניית SVG של הדיאגרמה לייצוא |
+| `export/specDoc.ts` | מסמך האפיון ← HTML / Markdown |
+| `export/print.ts` | הדפסה ל-PDF, הורדת קבצים, `esc()` נגד הזרקת HTML |
 | `styles.css` | כל העיצוב, מחולק לפי אזורים |
 
 ### שורש הפרויקט
@@ -133,6 +150,8 @@
 | לשנות איך קלוד מצייר | `ai.py`: ‏`SYSTEM`, ‏`DIAGRAM_TOOL`, ‏`_prompt()` |
 | לשנות את מה שקלוד יודע בצ'אט | `ai.py`: ‏`CHAT_SYSTEM`, ‏`_context()` |
 | להחליף מודל | `.env`: ‏`AI_MODEL=...` |
+| לשנות את פרקי מסמך האפיון | `ai.py`: ‏`SPEC_SYSTEM` |
+| לשנות את עיצוב ה-PDF | `export/diagramSvg.ts` (כרטיסים), `export/specDoc.ts` (CSS של המסמך) |
 | להוסיף נקודת API | router מתאים + schema + פונקציה ב-`api.ts` |
 
 ---

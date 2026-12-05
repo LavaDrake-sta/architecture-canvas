@@ -7,6 +7,7 @@ Edge     - a connection between two blocks, with its own description
 Task     - a to-do item, optionally tied to a block, checked off when done
 Member   - who can access a project and with which role
 ChatMessage - the project's conversation with Claude
+SpecDocument - the latest generated specification document, per language
 """
 import enum
 import uuid
@@ -141,3 +142,12 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     project: Mapped[Project] = relationship(back_populates="messages")
+
+
+class SpecDocument(Base):
+    __tablename__ = "spec_documents"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    language: Mapped[str] = mapped_column(String(8))  # "he" or "en"
+    content: Mapped[dict] = mapped_column(JSON)  # {title, summary, sections: [...]}
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

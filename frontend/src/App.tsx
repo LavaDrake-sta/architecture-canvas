@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
   useEdgesState, useNodesState, useReactFlow, type Connection, type Edge,
@@ -11,6 +11,8 @@ import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
 import { ChatPanel } from "./components/ChatPanel";
+import { ExportMenu } from "./components/ExportMenu";
+import { SpecDialog } from "./components/SpecDialog";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
 import { DRAG_MIME, KINDS } from "./kinds";
 
@@ -29,6 +31,24 @@ const toEdge = (e: ApiEdge): FlowEdge => ({
   data: { edge: e },
 });
 
+// Connect each edge at the sides that face each other, so lines run straight between blocks.
+function routeEdges(edges: FlowEdge[], nodes: BlockNodeType[]): FlowEdge[] {
+  const center = new Map(
+    nodes.map((n) => [n.id, { x: n.position.x + (n.measured?.width ?? 190) / 2, y: n.position.y + (n.measured?.height ?? 70) / 2 }])
+  );
+  return edges.map((e) => {
+    const a = center.get(e.source);
+    const b = center.get(e.target);
+    if (!a || !b) return e;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const vertical = Math.abs(dy) > Math.abs(dx) * 0.6;
+    const sourceHandle = vertical ? (dy > 0 ? "b" : "t") : dx > 0 ? "r" : "l";
+    const targetHandle = vertical ? (dy > 0 ? "t" : "b") : dx > 0 ? "l" : "r";
+    return e.sourceHandle === sourceHandle && e.targetHandle === targetHandle ? e : { ...e, sourceHandle, targetHandle };
+  });
+}
+
 function uniqueName(kind: BlockKind, blocks: Block[]): string {
   const taken = new Set(blocks.map((b) => b.name));
   let n = blocks.filter((b) => b.kind === kind).length + 1;
@@ -45,10 +65,13 @@ function Editor() {
   const [spec, setSpec] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [specOpen, setSpecOpen] = useState(false);
+  const [fitPending, setFitPending] = useState(false);
   const [panel, setPanel] = useState<"props" | "tasks" | "chat">("props");
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const pid = project?.id;
+  const routedEdges = useMemo(() => routeEdges(edges, nodes), [edges, nodes]);
   const selectedNode = nodes.find((n) => n.selected);
   const selectedEdge = edges.find((e) => e.selected);
 
@@ -59,8 +82,21 @@ function Editor() {
     setProject(p);
     setNodes(p.blocks.map(toNode));
     setEdges(p.edges.map(toEdge));
-    setTimeout(() => flow.fitView({ maxZoom: 1, padding: 0.2, duration: 200 }), 50);
-  }, [setNodes, setEdges, flow]);
+    setFitPending(true);
+  }, [setNodes, setEdges]);
+
+  // Fit the view once React Flow has measured every node of a freshly loaded project.
+  useEffect(() => {
+    if (!fitPending) return;
+    if (nodes.length === 0) {
+      setFitPending(false);
+      return;
+    }
+    if (nodes.every((n) => n.measured?.width)) {
+      setFitPending(false);
+      requestAnimationFrame(() => flow.fitView({ maxZoom: 1, padding: 0.2, duration: 200 }));
+    }
+  }, [fitPending, nodes, flow]);
 
   const open = useCallback(async (id: string) => {
     try {
@@ -239,6 +275,7 @@ function Editor() {
         <button className="btn" onClick={newProject}><LuPlus size={14} /> New project</button>
         <div className="spacer" />
         <button className="btn" onClick={showSpec} title="See the prompt Claude will get"><LuFileText size={14} /> Prompt</button>
+        <ExportMenu project={project} onSpec={() => setSpecOpen(true)} />
         <button className="btn primary" onClick={() => setAiOpen(true)} title="Let Claude draw or complete the diagram"><LuSparkles size={14} /> AI Draw</button>
       </header>
 
@@ -258,7 +295,7 @@ function Editor() {
       <main ref={canvasRef} className="canvas" onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }} onDrop={onDrop}>
         <ReactFlow
           nodes={nodes}
-          edges={edges}
+          edges={routedEdges}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
@@ -362,6 +399,8 @@ function Editor() {
       {error && (
         <div className="toast" onClick={() => setError(null)}>{error} <span className="muted">(click to close)</span></div>
       )}
+
+      {specOpen && <SpecDialog project={project} onClose={() => setSpecOpen(false)} />}
 
       {aiOpen && (
         <AiDrawDialog

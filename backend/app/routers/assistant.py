@@ -1,5 +1,5 @@
 """Claude as a teammate: the project chat and AI task suggestions."""
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -70,3 +70,40 @@ def ai_tasks(project_id: str, db: Session = Depends(get_db)):
     for t in created:
         db.refresh(t)
     return {"tasks": created, "notes": result.get("notes", "")}
+
+
+# ---- specification document ----
+def _latest_spec(db: Session, project_id: str, language: str) -> models.SpecDocument | None:
+    q = (
+        select(models.SpecDocument)
+        .where(models.SpecDocument.project_id == project_id, models.SpecDocument.language == language)
+        .order_by(models.SpecDocument.created_at.desc())
+    )
+    return db.scalars(q).first()
+
+
+@router.get("/{project_id}/spec-doc", response_model=schemas.SpecDocOut)
+def get_spec_doc(project_id: str, language: str = "he", db: Session = Depends(get_db)):
+    """The last generated document in this language (404 if none yet)."""
+    _project(db, project_id)
+    doc = _latest_spec(db, project_id, language)
+    if not doc:
+        raise HTTPException(404, "No document yet")
+    return doc
+
+
+@router.post("/{project_id}/spec-doc", response_model=schemas.SpecDocOut)
+def create_spec_doc(project_id: str, body: schemas.SpecDocIn, db: Session = Depends(get_db)):
+    """Claude writes a specification document from the diagram. Replaces the previous one in that language."""
+    p = _project(db, project_id)
+    if not p.blocks:
+        raise HTTPException(400, "Add some blocks to the diagram first.")
+    content = ai.write_spec(p, body.language)
+    old = _latest_spec(db, project_id, body.language)
+    if old:
+        db.delete(old)
+    doc = models.SpecDocument(project_id=p.id, language=body.language, content=content)
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc

@@ -109,13 +109,13 @@ def _client():
     return anthropic, anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
 
-def _call_tool(project: Project, system: str, tool: dict, messages: list[dict]) -> dict:
+def _call_tool(project: Project, system: str, tool: dict, messages: list[dict], max_tokens: int = 8000) -> dict:
     """One Claude call that must answer through `tool`; returns the tool's input."""
     anthropic, client = _client()
     try:
         msg = client.messages.create(
             model=_model_for(project),
-            max_tokens=8000,
+            max_tokens=max_tokens,
             system=system,
             tools=[tool],
             tool_choice={"type": "tool", "name": tool["name"]},
@@ -197,6 +197,72 @@ Do not repeat tasks that already exist. Answer only by calling the submit_tasks 
 
 def suggest_tasks(project: Project) -> dict:
     return _call_tool(project, TASKS_SYSTEM, TASKS_TOOL, [{"role": "user", "content": _context(project)}])
+
+
+# ---- specification document ----
+SPEC_TOOL = {
+    "name": "submit_spec",
+    "description": "Submit the system specification document as ordered sections.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Document title, e.g. 'System Specification - <name>'."},
+            "summary": {"type": "string", "description": "2-4 sentence executive summary."},
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "heading": {"type": "string"},
+                        "level": {"type": "integer", "enum": [1, 2], "description": "1 = chapter, 2 = sub-section."},
+                        "paragraphs": {"type": "array", "items": {"type": "string"}},
+                        "bullets": {"type": "array", "items": {"type": "string"}},
+                        "table": {
+                            "type": "object",
+                            "properties": {
+                                "columns": {"type": "array", "items": {"type": "string"}},
+                                "rows": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+                            },
+                            "required": ["columns", "rows"],
+                        },
+                    },
+                    "required": ["heading", "level"],
+                },
+            },
+        },
+        "required": ["title", "summary", "sections"],
+    },
+}
+
+SPEC_SYSTEM = """You are a senior systems analyst writing a professional software specification document
+(like an SRS / system design document) from an architecture diagram.
+Write in {language}. Keep component names, technologies and protocol names exactly as given (in English).
+Be concrete and specific to THIS system - no generic filler. Where something is not stated, make a
+reasonable assumption and list it under Assumptions.
+
+Use this chapter structure (level 1), with level 2 sub-sections where useful:
+1. Introduction - purpose of the system, scope, intended users and roles
+2. System overview - how the system works end to end, main flows
+3. Architecture - one level-2 sub-section per component: role, responsibilities (bullets), technology
+4. Interfaces and data flows - a table of the connections: from, to, protocol, what passes
+5. Data - main entities and where they are stored
+6. Functional requirements - numbered (FR-1, FR-2...) in a table: id, requirement, component
+7. Non-functional requirements - security, performance, availability, privacy, maintainability
+8. Assumptions, risks and open questions
+Answer only by calling the submit_spec tool."""
+
+LANGUAGES = {"he": "Hebrew", "en": "English"}
+
+
+def write_spec(project: Project, language: str) -> dict:
+    lang = LANGUAGES.get(language, "English")
+    return _call_tool(
+        project,
+        SPEC_SYSTEM.format(language=lang),
+        SPEC_TOOL,
+        [{"role": "user", "content": _context(project)}],
+        max_tokens=16000,
+    )
 
 
 # ---- layout: rows by architectural tier, left to right ----

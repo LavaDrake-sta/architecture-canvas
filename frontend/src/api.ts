@@ -33,6 +33,8 @@ export type Task = {
 
 export type ChatMessage = { id: string; role: "user" | "assistant"; content: string };
 
+export type SpecDoc = { id: string; language: "he" | "en"; content: import("./export/specDoc").SpecContent; created_at: string };
+
 export type ProjectSummary = { id: string; name: string; description: string };
 
 export type Project = ProjectSummary & {
@@ -93,6 +95,17 @@ export const api = {
   sendChat: (id: string, content: string) => req<ChatMessage[]>(`/projects/${id}/chat`, json("POST", { content })),
   clearChat: (id: string) => req<void>(`/projects/${id}/chat`, { method: "DELETE" }),
   aiTasks: (id: string) => req<{ tasks: Task[]; notes: string }>(`/projects/${id}/ai/tasks`, { method: "POST" }),
+
+  getSpecDoc: async (id: string, language: "he" | "en"): Promise<SpecDoc | null> => {
+    try {
+      return await req<SpecDoc>(`/projects/${id}/spec-doc?language=${language}`);
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("404")) return null;
+      throw err;
+    }
+  },
+  createSpecDoc: (id: string, language: "he" | "en") =>
+    req<SpecDoc>(`/projects/${id}/spec-doc`, json("POST", { language })),
 
   addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
     req<Block>(`/projects/${pid}/blocks`, json("POST", b)),

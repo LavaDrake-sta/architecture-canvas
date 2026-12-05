@@ -45,3 +45,8 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] "Suggest tasks with AI": Claude turns the diagram into an ordered task list
 - [x] Chat tab: talk to Claude about the project; it sees the diagram and tasks; history is saved
 - [ ] Claude reports progress on its own work (needs phase 3)
+
+## Export
+- [x] Diagram as PDF: system name, description, every block with what it does (print > Save as PDF)
+- [x] Diagram as SVG image
+- [x] Specification document written by Claude in Hebrew or English; preview, PDF, Markdown; saved per language

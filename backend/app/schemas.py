@@ -1,4 +1,5 @@
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -127,3 +128,14 @@ class ChatMessageOut(ORM):
 class AITasksOut(BaseModel):
     tasks: list[TaskOut]
     notes: str
+
+
+class SpecDocIn(BaseModel):
+    language: Literal["he", "en"] = "he"
+
+
+class SpecDocOut(ORM):
+    id: str
+    language: str
+    content: dict[str, Any]
+    created_at: datetime
