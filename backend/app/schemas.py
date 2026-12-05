@@ -110,6 +110,7 @@ class ProjectSummary(ORM):
 
 class ProjectOut(ProjectSummary):
     repo_url: str | None
+    local_path: str | None = None
     default_model: str
     blocks: list[BlockOut]
     edges: list[EdgeOut]
@@ -158,3 +159,21 @@ class SpecDocOut(ORM):
 class ModelOption(BaseModel):
     id: str
     name: str
+
+
+# ---- git ----
+class GitInitIn(BaseModel):
+    repo_name: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    folder: str | None = None  # default: <workspace_dir>/<repo_name>
+    create_github: bool = True
+    private: bool = True
+
+
+class GitLinkIn(BaseModel):
+    folder: str | None = None  # an existing folder on this computer
+    clone_url: str | None = None  # or clone this repo into <workspace_dir>
+
+
+class GitSyncIn(BaseModel):
+    diagram_svg: str | None = None  # saved as docs/architecture.svg
+    push: bool = True

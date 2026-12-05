@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     github_client_id: str = ""
     github_client_secret: str = ""
     cors_origins: list[str] = ["http://localhost:5173"]
+    # Where new project folders (git repos) are created on this computer
+    workspace_dir: str = str(Path.home() / "ArchitectureCanvasProjects")
 
 
 settings = Settings()

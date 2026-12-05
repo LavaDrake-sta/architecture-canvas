@@ -66,3 +66,12 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] `/health` shows the database in use
 - [ ] Shared cloud Postgres for desktop + laptop (same copy_db command, different target)
 - [ ] Alembic migrations once the schema settles
+
+## Git & Claude folder
+- [x] Git tab: create a project repo (folder + README + CLAUDE.md + docs), link a folder, or clone
+- [x] Private GitHub repo via GitHub CLI, or GITHUB_TOKEN; manual "link remote" fallback
+- [x] Sync diagram -> CLAUDE.md / docs/ARCHITECTURE.md / docs/architecture.svg, commit and push
+- [x] Branch, ahead/behind, changes, recent commits, pull/push, open folder / VS Code
+- [x] Activity log of every git command (terminal style)
+- [x] Claude Project kit: context file for a claude.ai Project
+- [ ] Real interactive terminal in the page (next)

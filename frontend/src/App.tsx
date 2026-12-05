@@ -11,6 +11,7 @@ import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
 import { ChatPanel } from "./components/ChatPanel";
+import { GitPanel } from "./components/GitPanel";
 import { ExportMenu } from "./components/ExportMenu";
 import { SpecDialog } from "./components/SpecDialog";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
@@ -143,7 +144,7 @@ function Editor() {
   const [aiOpen, setAiOpen] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const [fitPending, setFitPending] = useState(false);
-  const [panel, setPanel] = useState<"props" | "tasks" | "chat">("props");
+  const [panel, setPanel] = useState<"props" | "tasks" | "chat" | "git">("props");
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const nodesRef = useRef<BlockNodeType[]>([]);
   nodesRef.current = nodes;
@@ -512,8 +513,18 @@ function Editor() {
             Tasks ({project.tasks.filter((t) => !t.done).length})
           </button>
           <button className={panel === "chat" ? "active" : ""} onClick={() => setPanel("chat")}>Chat</button>
+          <button className={panel === "git" ? "active" : ""} onClick={() => setPanel("git")}>Git</button>
         </div>
-        {panel === "chat" ? (
+        {panel === "git" ? (
+          <GitPanel
+            key={project.id}
+            project={project}
+            onLinked={async () => {
+              const p = await api.getProject(project.id);
+              setProject((cur) => cur && { ...cur, local_path: p.local_path, repo_url: p.repo_url });
+            }}
+          />
+        ) : panel === "chat" ? (
           <ChatPanel key={project.id} projectId={project.id} />
         ) : panel === "tasks" ? (
           <TasksPanel

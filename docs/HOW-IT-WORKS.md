@@ -102,6 +102,14 @@
 - `app/tools/copy_db.py` מעתיק את כל הנתונים ממסד אחד לאחר (SQLite ← Postgres, או בעתיד ל-Postgres בענן).
 - המשימה **Run app (database + backend + frontend)** מעלה קודם את Postgres ואז את השרתים.
 
+### ט. לשונית Git: ריפו לכל פרויקט, ו-CLAUDE.md שמתעדכן מהדיאגרמה
+- `components/GitPanel.tsx` → `routers/git.py` → `gitops.py`. השרת מריץ `git` (ו-`gh` אם מותקן) בתיקיית הפרויקט, עם רשימת ארגומנטים ובלי shell. כל פקודה והפלט שלה נשמרים ב-`gitops.LOG` ומוצגים בחלון "Activity" שנראה כמו טרמינל.
+- **New repo:** יוצר תיקייה ב-`WORKSPACE_DIR` (ברירת מחדל: `~/ArchitectureCanvasProjects`), מריץ `git init`, כותב `README.md`, ‏`CLAUDE.md` ו-`docs/ARCHITECTURE.md`, ועושה commit. אם מסמנים GitHub, יוצר גם ריפו פרטי: קודם מנסה עם GitHub CLI, ואם הוא לא מותקן, עם `GITHUB_TOKEN`.
+- **Existing folder / Clone:** מחבר תיקייה קיימת, או מוריד ריפו לתיקיית העבודה.
+- **Sync diagram → CLAUDE.md:** כותב את הדיאגרמה ל-`CLAUDE.md` (בתוך בלוק מסומן, כך שמה שכתבת בעצמך בקובץ נשמר), ל-`docs/ARCHITECTURE.md` ול-`docs/architecture.svg`, ואז commit ו-push. כש-Claude Code או Claude Desktop פותחים את התיקייה, הם קוראים את `CLAUDE.md` ויודעים מה הארכיטקטורה.
+- **Claude Project kit:** מוריד קובץ הקשר (`... - Claude context.md`) ופותח את claude.ai/projects. מעלים את הקובץ ל-Project בעצמך, כי ל-claude.ai Projects אין API.
+- **Folder / VS Code:** פותחים את התיקייה בסייר הקבצים או ב-VS Code.
+
 ### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
@@ -116,6 +124,8 @@
 | `app/config.py` | הגדרות מ-`.env`: כתובת מסד הנתונים, מפתח API, מודל ברירת מחדל |
 | `app/db.py` | חיבור למסד הנתונים (Postgres, או SQLite כגיבוי); `get_db()` נותן session לכל בקשה; `add_missing_columns()` |
 | `app/tools/copy_db.py` | העתקת כל הנתונים בין מסדי נתונים |
+| `app/gitops.py` | הרצת git ו-gh, יומן הפעולות, כתיבת CLAUDE.md ו-docs/, יצירת ריפו ב-GitHub |
+| `app/routers/git.py` | נקודות ה-API של לשונית Git |
 | `app/models.py` | טבלאות (SQLAlchemy) |
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
@@ -138,6 +148,7 @@
 | `components/PropertiesPanel.tsx` | עריכת קוביה / חיבור / פרויקט. שדות טקסט נשמרים כשיוצאים מהם (blur) |
 | `components/TasksPanel.tsx` | מטלות: הוספה, וי, סינון, הצעה מ-AI |
 | `components/ChatPanel.tsx` | הצ'אט |
+| `components/GitPanel.tsx` | לשונית Git: ריפו, סנכרון CLAUDE.md, pull/push, יומן פעולות, Claude Project kit |
 | `components/AiDrawDialog.tsx` | חלון AI Draw |
 | `components/ExportMenu.tsx` | תפריט Export |
 | `components/SpecDialog.tsx` | מסמך האפיון: יצירה, תצוגה מקדימה, PDF, ‏Markdown |

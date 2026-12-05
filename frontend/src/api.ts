@@ -50,10 +50,29 @@ export type ChatMessage = { id: string; role: "user" | "assistant"; content: str
 
 export type SpecDoc = { id: string; language: "he" | "en"; content: import("./export/specDoc").SpecContent; created_at: string };
 
+export type GitLogEntry = { cmd: string; out: string; code: number; at: string; ms: number };
+export type GitStatus = {
+  local_path: string | null;
+  exists: boolean;
+  is_repo: boolean;
+  branch: string | null;
+  remote_url: string | null;
+  web_url: string | null;
+  ahead: number;
+  behind: number;
+  changes: string[];
+  commits: { hash: string; message: string; author: string; when: string }[];
+  gh: boolean;
+  workspace_dir: string;
+  suggested_name?: string;
+  log: GitLogEntry[];
+};
+
 export type ProjectSummary = { id: string; name: string; description: string };
 
 export type Project = ProjectSummary & {
   repo_url: string | null;
+  local_path: string | null;
   default_model: string;
   blocks: Block[];
   edges: ApiEdge[];
@@ -122,6 +141,19 @@ export const api = {
   },
   createSpecDoc: (id: string, language: "he" | "en") =>
     req<SpecDoc>(`/projects/${id}/spec-doc`, json("POST", { language })),
+
+  git: {
+    status: (id: string) => req<GitStatus>(`/projects/${id}/git`),
+    init: (id: string, body: { repo_name: string; folder?: string | null; create_github: boolean; private: boolean }) =>
+      req<GitStatus>(`/projects/${id}/git/init`, json("POST", body)),
+    link: (id: string, body: { folder?: string; clone_url?: string }) => req<GitStatus>(`/projects/${id}/git/link`, json("POST", body)),
+    setRemote: (id: string, url: string) => req<GitStatus>(`/projects/${id}/git/remote`, json("POST", { clone_url: url })),
+    syncDocs: (id: string, diagram_svg: string | null, push = true) =>
+      req<GitStatus>(`/projects/${id}/git/sync-docs`, json("POST", { diagram_svg, push })),
+    pull: (id: string) => req<GitStatus>(`/projects/${id}/git/pull`, { method: "POST" }),
+    push: (id: string) => req<GitStatus>(`/projects/${id}/git/push`, { method: "POST" }),
+    open: (id: string, target: "folder" | "vscode") => req<{ ok: boolean }>(`/projects/${id}/git/open?target=${target}`, { method: "POST" }),
+  },
 
   addBlock: (pid: string, b: BlockPatch & { kind: BlockKind; name: string }) =>
     req<Block>(`/projects/${pid}/blocks`, json("POST", b)),

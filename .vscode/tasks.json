@@ -11,6 +11,15 @@
       "problemMatcher": []
     },
     {
+      "label": "Check tools (git, gh, claude, code)",
+      "type": "shell",
+      "command": "git --version; gh --version; gh auth status; claude --version; code --version",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "1. Database: start Postgres (Docker)",
       "type": "shell",
       "command": "docker compose up -d db",
@@ -88,9 +97,9 @@
       "label": "Backend: test",
       "type": "shell",
       "windows": {
-        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }; if ($?) { .venv\\Scripts\\python -m tests.test_blocks }"
+        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }; if ($?) { .venv\\Scripts\\python -m tests.test_blocks }; if ($?) { .venv\\Scripts\\python -m tests.test_git }"
       },
-      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant && .venv/bin/python -m tests.test_blocks",
+      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant && .venv/bin/python -m tests.test_blocks && .venv/bin/python -m tests.test_git",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },
