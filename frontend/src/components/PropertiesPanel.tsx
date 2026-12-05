@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LuPlus, LuTrash2 } from "react-icons/lu";
-import type { ApiEdge, Block, BlockKind, BlockPatch, EdgePatch, Project, ProjectPatch } from "../api";
-import { KIND_ORDER, KINDS } from "../kinds";
+import type { ApiEdge, Block, BlockKind, BlockPatch, EdgeKind, EdgePatch, Project, ProjectPatch } from "../api";
+import { CATEGORIES, EDGE_KINDS, isGroup, KIND_ORDER, KINDS, PROTOCOLS } from "../kinds";
 
 // Text fields keep a local draft and save when the field loses focus,
 // so the server is not called on every keystroke.
@@ -67,31 +67,77 @@ function OperationsEditor({ ops, onSave }: { ops: string[]; onSave: (ops: string
   );
 }
 
-export function BlockProperties({ block, onSave, onDelete }: {
+function KindSelect({ value, onChange }: { value: BlockKind; onChange: (k: BlockKind) => void }) {
+  const groupOf = isGroup(value);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as BlockKind)}>
+      {CATEGORIES.filter((c) => (c.id === "groups") === groupOf).map((c) => (
+        <optgroup key={c.id} label={c.label}>
+          {KIND_ORDER.filter((k) => KINDS[k].category === c.id).map((k) => (
+            <option key={k} value={k}>{KINDS[k].label}</option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+export function BlockProperties({ block, groups, onSave, onSetParent, onDelete }: {
   block: Block;
+  groups: Block[]; // groups this block may be placed in
   onSave: (patch: BlockPatch) => void;
+  onSetParent: (parentId: string | null) => void;
   onDelete: () => void;
 }) {
   const meta = KINDS[block.kind];
   const Icon = meta.icon;
+  const group = isGroup(block.kind);
   return (
     <div className="props">
       <div className="props-title">
         <Icon size={18} color={meta.color} /> {meta.label}
       </div>
+      <p className="muted small" style={{ margin: 0 }}>{meta.hint}</p>
       <Field label="Name" value={block.name} onSave={(name) => name.trim() && onSave({ name: name.trim() })} />
       <label className="field">
         <span>Type</span>
-        <select value={block.kind} onChange={(e) => onSave({ kind: e.target.value as BlockKind })}>
-          {KIND_ORDER.map((k) => (
-            <option key={k} value={k}>{KINDS[k].label}</option>
-          ))}
-        </select>
+        <KindSelect value={block.kind} onChange={(kind) => onSave({ kind })} />
       </label>
-      <Field label="Technology" value={block.tech ?? ""} placeholder="e.g. PostgreSQL, FastAPI" onSave={(t) => onSave({ tech: t.trim() || null })} />
-      <Field label="Description" value={block.description} multiline placeholder="What is this component and why is it here?" onSave={(description) => onSave({ description })} />
-      <OperationsEditor ops={block.operations} onSave={(operations) => onSave({ operations })} />
-      <button className="danger-btn" onClick={onDelete}>Delete block</button>
+      <Field label="Technology" value={block.tech ?? ""} placeholder="e.g. PostgreSQL, FastAPI, Docker" onSave={(t) => onSave({ tech: t.trim() || null })} />
+      <div className="field-row">
+        <label className="field">
+          <span>{group ? "Copies of this box" : "Instances"}</span>
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            defaultValue={block.instances}
+            onBlur={(e) => {
+              const n = Math.max(1, Math.min(1000, Math.round(Number(e.target.value) || 1)));
+              if (n !== block.instances) onSave({ instances: n });
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>Inside</span>
+          <select value={block.parent_id ?? ""} onChange={(e) => onSetParent(e.target.value || null)}>
+            <option value="">Nothing (top level)</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>{KINDS[g.kind].label}: {g.name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <Field
+        label="Description"
+        value={block.description}
+        multiline
+        placeholder={group ? "What runs in here and why?" : "What is this component and why is it here?"}
+        onSave={(description) => onSave({ description })}
+      />
+      {!group && <OperationsEditor ops={block.operations} onSave={(operations) => onSave({ operations })} />}
+      {group && <p className="muted small">Drag blocks into this box to put them inside it. Drag the corners to resize.</p>}
+      <button className="danger-btn" onClick={onDelete}>Delete {group ? "box (keeps what's inside)" : "block"}</button>
     </div>
   );
 }
@@ -103,13 +149,48 @@ export function EdgeProperties({ edge, from, to, onSave, onDelete }: {
   onSave: (patch: EdgePatch) => void;
   onDelete: () => void;
 }) {
+  const kind = EDGE_KINDS[edge.kind] ?? EDGE_KINDS.request;
   return (
     <div className="props">
       <div className="props-title">Connection</div>
-      <p className="muted small">{from} → {to}</p>
-      <Field label="Label" value={edge.label} placeholder="e.g. reads orders" onSave={(label) => onSave({ label })} />
-      <Field label="Protocol" value={edge.protocol ?? ""} placeholder="REST, SQL, event..." onSave={(p) => onSave({ protocol: p.trim() || null })} />
-      <Field label="Description" value={edge.description} multiline placeholder="What passes along this connection?" onSave={(description) => onSave({ description })} />
+      <p className="edge-ends"><bdi>{from}</bdi> <span>→</span> <bdi>{to}</bdi></p>
+      <label className="field">
+        <span>Type of connection</span>
+        <select value={edge.kind} onChange={(e) => onSave({ kind: e.target.value as EdgeKind })}>
+          {(Object.keys(EDGE_KINDS) as EdgeKind[]).map((k) => (
+            <option key={k} value={k}>{EDGE_KINDS[k].label}</option>
+          ))}
+        </select>
+        <span className="muted small">{kind.hint}</span>
+      </label>
+      <Field
+        label="Role of this connection (shown on the line)"
+        value={edge.label}
+        placeholder="e.g. sends new orders, checks the token"
+        onSave={(label) => onSave({ label: label.trim() })}
+      />
+      <label className="field">
+        <span>Protocol</span>
+        <input
+          list="protocols"
+          defaultValue={edge.protocol ?? ""}
+          placeholder="REST, SQL, Kafka..."
+          onBlur={(e) => {
+            const v = e.target.value.trim() || null;
+            if (v !== edge.protocol) onSave({ protocol: v });
+          }}
+        />
+        <datalist id="protocols">
+          {PROTOCOLS.map((p) => <option key={p} value={p} />)}
+        </datalist>
+      </label>
+      <Field
+        label="Details"
+        value={edge.description}
+        multiline
+        placeholder="What passes along this connection? When? What if it fails?"
+        onSave={(description) => onSave({ description })}
+      />
       <button className="danger-btn" onClick={onDelete}>Delete connection</button>
     </div>
   );

@@ -107,3 +107,20 @@ def create_spec_doc(project_id: str, body: schemas.SpecDocIn, db: Session = Depe
     db.commit()
     db.refresh(doc)
     return doc
+
+
+# ---- models ----
+FALLBACK_MODELS = [
+    {"id": "claude-opus-5-5", "name": "Claude Opus 5.5"},
+    {"id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5"},
+    {"id": "claude-haiku-5-5", "name": "Claude Haiku 5.5"},
+]
+
+
+models_router = APIRouter(prefix="/ai", tags=["assistant"])
+
+
+@models_router.get("/models", response_model=list[schemas.ModelOption])
+def list_models():
+    """Models your API key can use (asks Anthropic); a built-in list when there is no key."""
+    return ai.list_models() or FALLBACK_MODELS

@@ -13,7 +13,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Enum, Float, ForeignKey, String, Text, func
+from sqlalchemy import JSON, Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -24,17 +24,71 @@ def new_id() -> str:
 
 
 class BlockKind(str, enum.Enum):
+    """Every component type on the palette. Stored as plain text, so adding one needs no migration."""
+    # clients
     frontend = "frontend"
+    mobile = "mobile"
+    desktop = "desktop"
+    user = "user"
+    # network & edge
+    gateway = "gateway"
+    load_balancer = "load_balancer"
+    cdn = "cdn"
+    firewall = "firewall"
+    # compute
     backend = "backend"
     api = "api"
+    server = "server"
+    container = "container"
+    function = "function"
+    worker = "worker"
+    scheduler = "scheduler"
+    # data
     database = "database"
     cache = "cache"
-    queue = "queue"
-    auth = "auth"
     storage = "storage"
-    worker = "worker"
-    gateway = "gateway"
+    search = "search"
+    warehouse = "warehouse"
+    vector_db = "vector_db"
+    # messaging
+    queue = "queue"
+    event_bus = "event_bus"
+    notification = "notification"
+    webhook = "webhook"
+    # AI
+    llm = "llm"
+    agent = "agent"
+    mcp = "mcp"
+    # security
+    auth = "auth"
+    secrets = "secrets"
+    # operations
+    monitoring = "monitoring"
+    logging = "logging"
+    ci_cd = "ci_cd"
+    # outside services
     external = "external"
+    payment = "payment"
+    # groups: boxes that contain other blocks
+    group_docker = "group_docker"
+    group_k8s = "group_k8s"
+    group_network = "group_network"
+    group_server = "group_server"
+    group = "group"
+
+
+GROUP_KINDS = {k.value for k in BlockKind if k.value.startswith("group")}
+
+
+class EdgeKind(str, enum.Enum):
+    """What a connection does."""
+    request = "request"    # synchronous call / API request
+    event = "event"        # asynchronous message or event
+    data = "data"          # reads / writes data
+    stream = "stream"      # realtime stream / websocket
+    auth = "auth"          # authentication / authorization
+    deploy = "deploy"      # runs on / deployed to
+    depends = "depends"    # general dependency
 
 
 class TaskArea(str, enum.Enum):
@@ -85,7 +139,11 @@ class Block(Base):
     __tablename__ = "blocks"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[BlockKind] = mapped_column(Enum(BlockKind))
+    kind: Mapped[str] = mapped_column(String(32))  # a BlockKind value
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("blocks.id", ondelete="SET NULL"), nullable=True)
+    instances: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # e.g. 3 servers
+    width: Mapped[float | None] = mapped_column(Float, nullable=True)  # groups only
+    height: Mapped[float | None] = mapped_column(Float, nullable=True)
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(Text, default="")
     operations: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -105,6 +163,7 @@ class Edge(Base):
     label: Mapped[str] = mapped_column(String(120), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     protocol: Mapped[str | None] = mapped_column(String(40))  # REST, gRPC, SQL, event...
+    kind: Mapped[str] = mapped_column(String(16), default="request", server_default="request")  # an EdgeKind value
 
     project: Mapped[Project] = relationship(back_populates="edges")
 

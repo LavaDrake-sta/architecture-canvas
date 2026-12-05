@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://canvas:canvas@localhost:5432/canvas"
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
+    github_token: str = ""
     github_client_id: str = ""
     github_client_secret: str = ""
     cors_origins: list[str] = ["http://localhost:5173"]

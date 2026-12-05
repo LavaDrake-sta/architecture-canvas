@@ -3,10 +3,10 @@ import {
   Background, ConnectionMode, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
   useEdgesState, useNodesState, useReactFlow, type Connection, type Edge,
 } from "@xyflow/react";
-import { LuFileText, LuPlus, LuSparkles } from "react-icons/lu";
-import { api, type ApiEdge, type Block, type BlockKind, type Project, type ProjectSummary, type Task } from "./api";
+import { LuCpu, LuFileText, LuPlus, LuSparkles } from "react-icons/lu";
+import { api, type ApiEdge, type Block, type BlockKind, type BlockPatch, type Project, type ProjectSummary, type Task } from "./api";
 import { AiDrawDialog } from "./components/AiDrawDialog";
-import { BlockNode, type BlockNodeType } from "./components/BlockNode";
+import { BlockNode, GroupNode, type BlockNodeData, type BlockNodeType } from "./components/BlockNode";
 import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
@@ -14,39 +14,115 @@ import { ChatPanel } from "./components/ChatPanel";
 import { ExportMenu } from "./components/ExportMenu";
 import { SpecDialog } from "./components/SpecDialog";
 import { BlockProperties, EdgeProperties, ProjectProperties } from "./components/PropertiesPanel";
-import { DRAG_MIME, KINDS } from "./kinds";
+import { DRAG_MIME, EDGE_KINDS, isGroup, KINDS } from "./kinds";
 
 type FlowEdge = Edge<{ edge: ApiEdge }>;
 
 // Defined outside the component so React Flow doesn't re-mount nodes on every render.
-const nodeTypes = { block: BlockNode };
+const nodeTypes = { block: BlockNode, group: GroupNode };
 
-const toNode = (b: Block): BlockNodeType => ({ id: b.id, type: "block", position: { x: b.x, y: b.y }, data: { block: b } });
-const toEdge = (e: ApiEdge): FlowEdge => ({
-  id: e.id,
-  source: e.source_id,
-  target: e.target_id,
-  label: e.label || e.protocol || undefined,
-  markerEnd: { type: MarkerType.ArrowClosed },
-  data: { edge: e },
-});
+type Resized = NonNullable<BlockNodeData["onResized"]>;
+const GROUP_W = 420;
+const GROUP_H = 280;
+
+const toNode = (b: Block, onResized: Resized): BlockNodeType => {
+  const group = isGroup(b.kind);
+  return {
+    id: b.id,
+    type: group ? "group" : "block",
+    position: { x: b.x, y: b.y },
+    parentId: b.parent_id ?? undefined,
+    ...(group ? { width: b.width ?? GROUP_W, height: b.height ?? GROUP_H } : {}),
+    data: { block: b, onResized },
+  };
+};
+
+// React Flow needs every group listed before the blocks inside it.
+function sortNodes(nodes: BlockNodeType[]): BlockNodeType[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const depth = (n: BlockNodeType, seen = 0): number => {
+    const parent = n.parentId ? byId.get(n.parentId) : undefined;
+    return parent && seen < 20 ? 1 + depth(parent, seen + 1) : 0;
+  };
+  return [...nodes]
+    .map((n) => (n.parentId && !byId.has(n.parentId) ? { ...n, parentId: undefined } : n))
+    .sort((a, b) => depth(a) - depth(b) || Number(b.type === "group") - Number(a.type === "group"));
+}
+
+const toEdge = (e: ApiEdge): FlowEdge => {
+  const k = EDGE_KINDS[e.kind] ?? EDGE_KINDS.request;
+  const label = e.label || (e.kind !== "request" ? k.label : "") || e.protocol || undefined;
+  return {
+    id: e.id,
+    source: e.source_id,
+    target: e.target_id,
+    label,
+    animated: !!k.animated,
+    interactionWidth: 24, // easier to click
+    style: { stroke: k.color, strokeWidth: k.width ?? 1.8, strokeDasharray: k.dashed ? "6 4" : undefined },
+    labelStyle: { fill: "#374151", fontSize: 12, fontWeight: 500 },
+    labelBgStyle: { fill: "#ffffff" },
+    labelBgPadding: [6, 3],
+    labelBgBorderRadius: 6,
+    markerEnd: { type: MarkerType.ArrowClosed, color: k.color },
+    data: { edge: e },
+  };
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+
+// Position on the whole canvas (child positions are stored relative to their group).
+function absBox(id: string, byId: Map<string, BlockNodeType>): Box | null {
+  const n = byId.get(id);
+  if (!n) return null;
+  let x = n.position.x;
+  let y = n.position.y;
+  let p = n.parentId ? byId.get(n.parentId) : undefined;
+  for (let i = 0; p && i < 20; i++) {
+    x += p.position.x;
+    y += p.position.y;
+    p = p.parentId ? byId.get(p.parentId) : undefined;
+  }
+  return { x, y, w: n.measured?.width ?? n.width ?? 200, h: n.measured?.height ?? n.height ?? 70 };
+}
 
 // Connect each edge at the sides that face each other, so lines run straight between blocks.
 function routeEdges(edges: FlowEdge[], nodes: BlockNodeType[]): FlowEdge[] {
-  const center = new Map(
-    nodes.map((n) => [n.id, { x: n.position.x + (n.measured?.width ?? 190) / 2, y: n.position.y + (n.measured?.height ?? 70) / 2 }])
-  );
+  const byId = new Map(nodes.map((n) => [n.id, n]));
   return edges.map((e) => {
-    const a = center.get(e.source);
-    const b = center.get(e.target);
+    const a = absBox(e.source, byId);
+    const b = absBox(e.target, byId);
     if (!a || !b) return e;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2);
+    const dy = b.y + b.h / 2 - (a.y + a.h / 2);
     const vertical = Math.abs(dy) > Math.abs(dx) * 0.6;
     const sourceHandle = vertical ? (dy > 0 ? "b" : "t") : dx > 0 ? "r" : "l";
     const targetHandle = vertical ? (dy > 0 ? "t" : "b") : dx > 0 ? "l" : "r";
     return e.sourceHandle === sourceHandle && e.targetHandle === targetHandle ? e : { ...e, sourceHandle, targetHandle };
   });
+}
+
+// The smallest group box that contains point (x, y), skipping `exclude` and its own children.
+function groupAt(x: number, y: number, nodes: BlockNodeType[], exclude?: string): BlockNodeType | undefined {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const isInside = (id: string | undefined, ancestor: string): boolean => {
+    for (let i = 0; id && i < 20; i++) {
+      if (id === ancestor) return true;
+      id = byId.get(id)?.parentId;
+    }
+    return false;
+  };
+  let best: BlockNodeType | undefined;
+  let bestArea = Infinity;
+  for (const n of nodes) {
+    if (n.type !== "group" || n.id === exclude || (exclude && isInside(n.id, exclude))) continue;
+    const b = absBox(n.id, byId)!;
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && b.w * b.h < bestArea) {
+      best = n;
+      bestArea = b.w * b.h;
+    }
+  }
+  return best;
 }
 
 function uniqueName(kind: BlockKind, blocks: Block[]): string {
@@ -68,6 +144,12 @@ function Editor() {
   const [specOpen, setSpecOpen] = useState(false);
   const [fitPending, setFitPending] = useState(false);
   const [panel, setPanel] = useState<"props" | "tasks" | "chat">("props");
+  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
+  const nodesRef = useRef<BlockNodeType[]>([]);
+  nodesRef.current = nodes;
+  // Stable callback handed to group nodes; the real work is set further down.
+  const resizedRef = useRef<Resized>(() => undefined);
+  const onResized = useCallback<Resized>((id, box) => resizedRef.current(id, box), []);
   const canvasRef = useRef<HTMLDivElement>(null);
 
   const pid = project?.id;
@@ -80,10 +162,10 @@ function Editor() {
   // Show a project on the canvas and zoom to fit it (never closer than 100%).
   const show = useCallback((p: Project) => {
     setProject(p);
-    setNodes(p.blocks.map(toNode));
+    setNodes(sortNodes(p.blocks.map((b) => toNode(b, onResized))));
     setEdges(p.edges.map(toEdge));
     setFitPending(true);
-  }, [setNodes, setEdges]);
+  }, [setNodes, setEdges, onResized]);
 
   // Fit the view once React Flow has measured every node of a freshly loaded project.
   useEffect(() => {
@@ -120,6 +202,7 @@ function Editor() {
           list = await api.listProjects();
         }
         setProjects(list);
+        api.listModels().then(setModels).catch(() => undefined);
         const last = localStorage.getItem("lastProject");
         await open(list.some((p) => p.id === last) ? last! : list[0].id);
       } catch (err) {
@@ -131,7 +214,12 @@ function Editor() {
   // ---- local state helpers: keep project, nodes and edges in step ----
   const putBlock = (b: Block) => {
     setProject((p) => p && { ...p, blocks: p.blocks.some((x) => x.id === b.id) ? p.blocks.map((x) => (x.id === b.id ? b : x)) : [...p.blocks, b] });
-    setNodes((ns) => (ns.some((n) => n.id === b.id) ? ns.map((n) => (n.id === b.id ? { ...n, data: { block: b } } : n)) : [...ns, toNode(b)]));
+    setNodes((ns) => {
+      const fresh = toNode(b, onResized);
+      const old = ns.find((n) => n.id === b.id);
+      const next = old ? ns.map((n) => (n.id === b.id ? { ...fresh, selected: n.selected, measured: n.measured } : n)) : [...ns, fresh];
+      return sortNodes(next);
+    });
   };
   const dropBlocks = (ids: string[]) => {
     const gone = new Set(ids);
@@ -159,7 +247,7 @@ function Editor() {
     setProject((p) => p && { ...p, tasks: p.tasks.some((x) => x.id === t.id) ? p.tasks.map((x) => (x.id === t.id ? t : x)) : [...p.tasks, t] });
 
   // ---- actions ----
-  const addBlock = async (kind: BlockKind, at?: { x: number; y: number }) => {
+  const addBlock = async (kind: BlockKind, at?: { x: number; y: number }, parentId?: string) => {
     if (!project) return;
     let pos = at;
     if (!pos) {
@@ -176,7 +264,15 @@ function Editor() {
       };
     }
     try {
-      const b = await api.addBlock(project.id, { kind, name: uniqueName(kind, project.blocks), x: pos.x, y: pos.y });
+      const group = isGroup(kind);
+      const b = await api.addBlock(project.id, {
+        kind,
+        name: uniqueName(kind, project.blocks),
+        x: pos.x,
+        y: pos.y,
+        parent_id: parentId ?? null,
+        ...(group ? { width: GROUP_W, height: GROUP_H } : {}),
+      });
       putBlock(b);
       selectBlock(b.id);
     } catch (err) {
@@ -184,7 +280,7 @@ function Editor() {
     }
   };
 
-  const saveBlock = async (id: string, patch: Parameters<typeof api.updateBlock>[2]) => {
+  const saveBlock = async (id: string, patch: BlockPatch) => {
     if (!pid) return;
     try {
       putBlock(await api.updateBlock(pid, id, patch));
@@ -195,6 +291,21 @@ function Editor() {
 
   const deleteBlocks = async (ids: string[]) => {
     if (!pid || ids.length === 0) return;
+    const gone = new Set(ids);
+    const byId = new Map(nodesRef.current.map((n) => [n.id, n]));
+    // Blocks inside a deleted box stay where they are on screen and move up to the
+    // nearest box that is not being deleted (or to the top level).
+    for (const n of nodesRef.current) {
+      if (n.parentId && gone.has(n.parentId) && !gone.has(n.id)) {
+        const abs = absBox(n.id, byId)!;
+        let up = byId.get(n.parentId)?.parentId;
+        while (up && gone.has(up)) up = byId.get(up)?.parentId;
+        const base = up ? absBox(up, byId)! : { x: 0, y: 0 };
+        const pos = { x: abs.x - base.x, y: abs.y - base.y };
+        setNodes((ns) => sortNodes(ns.map((x) => (x.id === n.id ? { ...x, parentId: up, position: pos } : x))));
+        saveBlock(n.id, { parent_id: up ?? null, ...pos });
+      }
+    }
     dropBlocks(ids);
     // The database removes the block's connections with it.
     await Promise.all(ids.map((id) => api.deleteBlock(pid, id).catch(fail)));
@@ -205,6 +316,52 @@ function Editor() {
     dropEdges(ids);
     // An edge may already be gone with its block: ignore 404s here.
     await Promise.all(ids.map((id) => api.deleteEdge(pid, id).catch(() => undefined)));
+  };
+
+  // Put a block inside a group (or take it out), keeping it where it is on screen when possible.
+  const setParent = async (id: string, parentId: string | null) => {
+    const ns = nodesRef.current;
+    const byId = new Map(ns.map((n) => [n.id, n]));
+    const me = absBox(id, byId);
+    if (!me) return;
+    let pos = { x: me.x, y: me.y };
+    if (parentId) {
+      const g = absBox(parentId, byId)!;
+      pos = { x: me.x - g.x, y: me.y - g.y };
+      if (pos.x < 0 || pos.y < 30 || pos.x + me.w > g.w || pos.y + me.h > g.h) {
+        // Not over the box: put it in the top-left corner inside the box.
+        const inside = ns.filter((n) => n.parentId === parentId && n.id !== id).length;
+        pos = { x: 20 + (inside % 3) * 30, y: 44 + (inside % 3) * 30 };
+      }
+    }
+    setNodes((list) => sortNodes(list.map((n) => (n.id === id ? { ...n, parentId: parentId ?? undefined, position: pos } : n))));
+    await saveBlock(id, { parent_id: parentId, x: pos.x, y: pos.y });
+  };
+
+  // After a drag: save the new position, and move the block into (or out of) the box it was dropped on.
+  const onDragStop = (dragged: BlockNodeType[]) => {
+    const ns = nodesRef.current;
+    const byId = new Map(ns.map((n) => [n.id, n]));
+    const movedIds = new Set(dragged.map((d) => d.id));
+    for (const d of dragged) {
+      // When a group is dragged with its children selected, only the group decides.
+      if (d.parentId && movedIds.has(d.parentId)) continue;
+      const box = absBox(d.id, byId);
+      if (!box) continue;
+      const target = groupAt(box.x + box.w / 2, box.y + box.h / 2, ns, d.id);
+      const current = byId.get(d.id)?.parentId;
+      if ((target?.id ?? undefined) !== current) {
+        setParent(d.id, target?.id ?? null);
+      } else {
+        const n = byId.get(d.id)!;
+        saveBlock(d.id, { x: n.position.x, y: n.position.y });
+      }
+    }
+  };
+
+  resizedRef.current = (id, box) => {
+    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, width: box.width, height: box.height, position: { x: box.x, y: box.y } } : n)));
+    saveBlock(id, { x: box.x, y: box.y, width: box.width, height: box.height });
   };
 
   const selectBlock = (id: string) => {
@@ -221,7 +378,11 @@ function Editor() {
     if (!pid || c.source === c.target) return;
     if (edges.some((e) => e.source === c.source && e.target === c.target)) return;
     try {
-      putEdge(await api.addEdge(pid, c.source, c.target));
+      const e = await api.addEdge(pid, c.source, c.target);
+      putEdge(e);
+      setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+      setEdges((es) => es.map((x) => ({ ...x, selected: x.id === e.id })));
+      setPanel("props");
     } catch (err) {
       fail(err);
     }
@@ -231,7 +392,14 @@ function Editor() {
     e.preventDefault();
     const kind = e.dataTransfer.getData(DRAG_MIME) as BlockKind;
     if (!kind || !(kind in KINDS)) return;
-    addBlock(kind, flow.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+    const at = flow.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    const group = groupAt(at.x, at.y, nodesRef.current);
+    if (group) {
+      const g = absBox(group.id, new Map(nodesRef.current.map((n) => [n.id, n])))!;
+      addBlock(kind, { x: at.x - g.x - 20, y: at.y - g.y - 20 }, group.id);
+    } else {
+      addBlock(kind, { x: at.x - 20, y: at.y - 20 });
+    }
   };
 
   const newProject = async () => {
@@ -274,6 +442,22 @@ function Editor() {
         </select>
         <button className="btn" onClick={newProject}><LuPlus size={14} /> New project</button>
         <div className="spacer" />
+        <label className="model-pick" title="Which Claude model this project uses for AI Draw, chat and documents">
+          <LuCpu size={14} />
+          <select
+            value={project.default_model}
+            onChange={async (e) => {
+              const default_model = e.target.value;
+              setProject((p) => p && { ...p, default_model });
+              await api.updateProject(project.id, { default_model }).catch(fail);
+            }}
+          >
+            {!models.some((m) => m.id === project.default_model) && <option value={project.default_model}>{project.default_model}</option>}
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+        </label>
         <button className="btn" onClick={showSpec} title="See the prompt Claude will get"><LuFileText size={14} /> Prompt</button>
         <ExportMenu project={project} onSpec={() => setSpecOpen(true)} />
         <button className="btn primary" onClick={() => setAiOpen(true)} title="Let Claude draw or complete the diagram"><LuSparkles size={14} /> AI Draw</button>
@@ -300,9 +484,16 @@ function Editor() {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
-          onNodeDragStop={(_, __, dragged) => dragged.forEach((n) => saveBlock(n.id, { x: n.position.x, y: n.position.y }))}
-          onNodesDelete={(ns) => deleteBlocks(ns.map((n) => n.id))}
-          onEdgesDelete={(es) => deleteEdges(es.map((e) => e.id))}
+          onNodeDragStop={(_, __, dragged) => onDragStop(dragged as BlockNodeType[])}
+          onBeforeDelete={async ({ nodes: ns, edges: es }) => {
+            // Delete key: we delete only what is selected ourselves, so blocks inside a deleted
+            // box survive (React Flow would delete them with the box).
+            const blockIds = ns.filter((n) => n.selected).map((n) => n.id);
+            const edgeIds = es.filter((e) => e.selected).map((e) => e.id);
+            deleteBlocks(blockIds);
+            deleteEdges(edgeIds);
+            return false;
+          }}
           connectionMode={ConnectionMode.Loose}
           deleteKeyCode={["Delete", "Backspace"]}
           fitView
@@ -361,6 +552,16 @@ function Editor() {
           <BlockProperties
             key={selBlock.id}
             block={selBlock}
+            groups={project.blocks.filter((b) => {
+              if (!isGroup(b.kind) || b.id === selBlock.id) return false;
+              // not one of its own children
+              for (let p: Block | undefined = b, i = 0; p && i < 20; i++) {
+                if (p.parent_id === selBlock.id) return false;
+                p = project.blocks.find((x) => x.id === p!.parent_id);
+              }
+              return true;
+            })}
+            onSetParent={(parentId) => setParent(selBlock.id, parentId)}
             onSave={(patch) => saveBlock(selBlock.id, patch)}
             onDelete={() => deleteBlocks([selBlock.id])}
           />

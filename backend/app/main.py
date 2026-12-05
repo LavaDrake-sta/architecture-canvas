@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .db import Base, engine
+from .db import Base, add_missing_columns, engine
 from .routers import assistant, projects
 
 
@@ -12,6 +12,9 @@ from .routers import assistant, projects
 async def lifespan(app: FastAPI):
     # Phase 0: create tables directly. Switch to Alembic migrations before real data.
     Base.metadata.create_all(engine)
+    added = add_missing_columns()
+    if added:
+        print("Added database columns:", ", ".join(added))
     yield
 
 
@@ -29,6 +32,7 @@ app.add_middleware(
 )
 app.include_router(projects.router)
 app.include_router(assistant.router)
+app.include_router(assistant.models_router)
 
 
 @app.get("/health")

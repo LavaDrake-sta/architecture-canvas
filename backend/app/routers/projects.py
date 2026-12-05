@@ -25,6 +25,20 @@ def _child(db: Session, model, child_id: str, project_id: str):
     return obj
 
 
+def _check_parent(db: Session, project_id: str, block_id: str | None, parent_id: str | None):
+    """A block can sit inside a group block of the same project - never inside itself or its own child."""
+    if parent_id is None:
+        return
+    parent = _child(db, models.Block, parent_id, project_id)
+    if parent.kind not in models.GROUP_KINDS:
+        raise HTTPException(400, "Blocks can only be placed inside a group (Docker host, cluster, network...).")
+    cur = parent
+    while cur is not None:
+        if cur.id == block_id:
+            raise HTTPException(400, "A group cannot be placed inside itself.")
+        cur = db.get(models.Block, cur.parent_id) if cur.parent_id else None
+
+
 # ---- projects ----
 @router.get("", response_model=list[schemas.ProjectSummary])
 def list_projects(db: Session = Depends(get_db)):
@@ -70,6 +84,7 @@ def get_spec(project_id: str, db: Session = Depends(get_db)):
 @router.post("/{project_id}/blocks", response_model=schemas.BlockOut, status_code=201)
 def add_block(project_id: str, body: schemas.BlockIn, db: Session = Depends(get_db)):
     _project(db, project_id)
+    _check_parent(db, project_id, None, body.parent_id)
     b = models.Block(project_id=project_id, **body.model_dump())
     db.add(b)
     db.commit()
@@ -80,7 +95,10 @@ def add_block(project_id: str, body: schemas.BlockIn, db: Session = Depends(get_
 @router.patch("/{project_id}/blocks/{block_id}", response_model=schemas.BlockOut)
 def update_block(project_id: str, block_id: str, body: schemas.BlockPatch, db: Session = Depends(get_db)):
     b = _child(db, models.Block, block_id, project_id)
-    for k, v in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    if "parent_id" in changes:
+        _check_parent(db, project_id, b.id, changes["parent_id"])
+    for k, v in changes.items():
         setattr(b, k, v)
     db.commit()
     db.refresh(b)
@@ -168,7 +186,7 @@ def ai_draw(project_id: str, body: schemas.AIDrawIn, db: Session = Depends(get_d
     else:
         top = max((b.y for b in p.blocks), default=-ai.ROW_H) + ai.ROW_H * 1.5
 
-    valid_kinds = {k.value for k in models.BlockKind}
+    valid_kinds = {k.value for k in models.BlockKind} - models.GROUP_KINDS
     raw_blocks = [b for b in result.get("blocks", []) if b.get("kind") in valid_kinds and b.get("name")]
     positions = ai.layout([b["kind"] for b in raw_blocks], top=top)
 
@@ -176,7 +194,8 @@ def ai_draw(project_id: str, body: schemas.AIDrawIn, db: Session = Depends(get_d
     for raw, (x, y) in zip(raw_blocks, positions):
         blk = models.Block(
             project_id=p.id,
-            kind=models.BlockKind(raw["kind"]),
+            kind=raw["kind"],
+            instances=max(1, min(1000, int(raw.get("instances") or 1))),
             name=str(raw["name"])[:120],
             tech=(raw.get("tech") or None),
             description=raw.get("description", ""),
@@ -202,6 +221,7 @@ def ai_draw(project_id: str, body: schemas.AIDrawIn, db: Session = Depends(get_d
             label=str(raw.get("label", ""))[:120],
             protocol=(raw.get("protocol") or None),
             description=raw.get("description", ""),
+            kind=raw.get("kind") if raw.get("kind") in {k.value for k in models.EdgeKind} else "request",
         ))
         added_edges += 1
 

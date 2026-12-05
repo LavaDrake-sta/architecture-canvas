@@ -2,9 +2,27 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Docker: check it works",
+      "type": "shell",
+      "command": "docker version; docker compose version; docker run --rm hello-world",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "1. Database: start Postgres (Docker)",
       "type": "shell",
       "command": "docker compose up -d db",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Database: stop Postgres (Docker)",
+      "type": "shell",
+      "command": "docker compose stop db",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -58,9 +76,9 @@
       "label": "Backend: test",
       "type": "shell",
       "windows": {
-        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }"
+        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }; if ($?) { .venv\\Scripts\\python -m tests.test_blocks }"
       },
-      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant",
+      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant && .venv/bin/python -m tests.test_blocks",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },

@@ -52,7 +52,7 @@ def main():
         assert len(out3["project"].blocks) == 3 and len(out3["project"].edges) == 2
 
         # deleting a block removes its edges (SQLite foreign keys are on)
-        api_block = next(b for b in out3["project"].blocks if b.kind == models.BlockKind.api)
+        api_block = next(b for b in out3["project"].blocks if b.kind == "api")
         projects.delete_block(p.id, api_block.id, db)
         db.expire_all()
         assert db.query(models.Edge).count() == 0

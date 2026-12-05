@@ -14,7 +14,10 @@ from .spec import project_to_spec
 
 Mode = Literal["replace", "complete"]
 
-KINDS = [k.value for k in BlockKind]
+from .models import GROUP_KINDS, EdgeKind
+
+KINDS = [k.value for k in BlockKind if k.value not in GROUP_KINDS]
+EDGE_KINDS = [k.value for k in EdgeKind]
 
 DIAGRAM_TOOL = {
     "name": "submit_diagram",
@@ -32,6 +35,7 @@ DIAGRAM_TOOL = {
                         "kind": {"type": "string", "enum": KINDS},
                         "name": {"type": "string", "description": "Short kebab-case name, e.g. 'orders-db'."},
                         "tech": {"type": "string", "description": "Suggested technology, e.g. 'PostgreSQL'."},
+                        "instances": {"type": "integer", "description": "How many copies run (e.g. 3 servers). Default 1."},
                         "description": {"type": "string", "description": "One or two sentences: what it is and why."},
                         "operations": {
                             "type": "array",
@@ -52,6 +56,7 @@ DIAGRAM_TOOL = {
                         "to": {"type": "string"},
                         "label": {"type": "string", "description": "2-4 words, e.g. 'reads orders'."},
                         "protocol": {"type": "string", "description": "REST, SQL, gRPC, event, WebSocket..."},
+                        "kind": {"type": "string", "enum": EDGE_KINDS, "description": "What the connection does."},
                         "description": {"type": "string"},
                     },
                     "required": ["from", "to", "label"],
@@ -87,7 +92,7 @@ def _prompt(project: Project, mode: Mode, instructions: str) -> str:
             f"Design the architecture for this system.\n\nSystem name: {project.name}\n\nDescription:\n{desc}"
             f"{extra}\n\nReturn every block and connection the system needs."
         )
-    existing = "\n".join(f"- id={b.id} kind={b.kind.value} name={b.name}" for b in project.blocks) or "(empty)"
+    existing = "\n".join(f"- id={b.id} kind={b.kind} name={b.name}" for b in project.blocks) or "(empty)"
     return (
         "Here is the user's current diagram:\n\n"
         f"{project_to_spec(project)}\n"
@@ -127,6 +132,17 @@ def _call_tool(project: Project, system: str, tool: dict, messages: list[dict], 
         if part.type == "tool_use" and part.name == tool["name"]:
             return part.input
     raise HTTPException(502, "Claude did not return the expected answer.")
+
+
+def list_models() -> list[dict]:
+    """Ask Anthropic which models this key can use. Empty list when there is no key or no answer."""
+    if not settings.anthropic_api_key:
+        return []
+    try:
+        anthropic, client = _client()
+        return [{"id": m.id, "name": m.display_name or m.id} for m in client.models.list(limit=50)]
+    except Exception:
+        return []
 
 
 def draw(project: Project, mode: Mode, instructions: str = "") -> dict:
@@ -267,10 +283,17 @@ def write_spec(project: Project, language: str) -> dict:
 
 # ---- layout: rows by architectural tier, left to right ----
 TIER = {
-    "frontend": 0, "external": 0,
-    "gateway": 1, "auth": 1, "api": 1,
-    "backend": 2, "worker": 2, "queue": 2,
-    "database": 3, "cache": 3, "storage": 3,
+    # 0: who uses the system / outside services
+    "user": 0, "frontend": 0, "mobile": 0, "desktop": 0, "external": 0, "payment": 0,
+    # 1: entry points and security
+    "cdn": 1, "firewall": 1, "gateway": 1, "load_balancer": 1, "auth": 1, "api": 1, "webhook": 1,
+    # 2: services and AI
+    "backend": 2, "server": 2, "container": 2, "function": 2, "worker": 2, "scheduler": 2,
+    "queue": 2, "event_bus": 2, "notification": 2, "llm": 2, "agent": 2, "mcp": 2,
+    # 3: data
+    "database": 3, "cache": 3, "storage": 3, "search": 3, "warehouse": 3, "vector_db": 3, "secrets": 3,
+    # 4: operations
+    "monitoring": 4, "logging": 4, "ci_cd": 4,
 }
 COL_W, ROW_H = 260, 190
 

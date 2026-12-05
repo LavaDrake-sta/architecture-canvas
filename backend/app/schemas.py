@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import BlockKind, TaskArea
+from .models import BlockKind, EdgeKind, TaskArea
 
 
 class ORM(BaseModel):
@@ -12,6 +12,7 @@ class ORM(BaseModel):
 
 # ---- blocks ----
 class BlockIn(BaseModel):
+    model_config = ConfigDict(use_enum_values=True)
     kind: BlockKind
     name: str = Field(min_length=1, max_length=120)
     description: str = ""
@@ -19,9 +20,14 @@ class BlockIn(BaseModel):
     tech: str | None = None
     x: float = 0
     y: float = 0
+    parent_id: str | None = None
+    instances: int = Field(default=1, ge=1, le=1000)
+    width: float | None = None
+    height: float | None = None
 
 
 class BlockPatch(BaseModel):
+    model_config = ConfigDict(use_enum_values=True)
     kind: BlockKind | None = None
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = None
@@ -29,6 +35,10 @@ class BlockPatch(BaseModel):
     tech: str | None = None
     x: float | None = None
     y: float | None = None
+    parent_id: str | None = None
+    instances: int | None = Field(default=None, ge=1, le=1000)
+    width: float | None = None
+    height: float | None = None
 
 
 class BlockOut(ORM, BlockIn):
@@ -37,14 +47,18 @@ class BlockOut(ORM, BlockIn):
 
 # ---- edges ----
 class EdgeIn(BaseModel):
+    model_config = ConfigDict(use_enum_values=True)
     source_id: str
     target_id: str
     label: str = ""
     description: str = ""
     protocol: str | None = None
+    kind: EdgeKind = EdgeKind.request
 
 
 class EdgePatch(BaseModel):
+    model_config = ConfigDict(use_enum_values=True)
+    kind: EdgeKind | None = None
     label: str | None = None
     description: str | None = None
     protocol: str | None = None
@@ -139,3 +153,8 @@ class SpecDocOut(ORM):
     language: str
     content: dict[str, Any]
     created_at: datetime
+
+
+class ModelOption(BaseModel):
+    id: str
+    name: str

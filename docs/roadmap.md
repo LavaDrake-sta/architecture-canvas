@@ -50,3 +50,12 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Diagram as PDF: system name, description, every block with what it does (print > Save as PDF)
 - [x] Diagram as SVG image
 - [x] Specification document written by Claude in Hebrew or English; preview, PDF, Markdown; saved per language
+
+## Canvas v2
+- [x] 39 component types in 10 categories (clients, network, compute, data, messaging, AI incl. MCP/LLM/agent, security, ops, outside services) with search
+- [x] Boxes that hold blocks: Docker host, Kubernetes cluster, network/VPC, server, generic group; drag in/out, resize, nest
+- [x] Instances per block (x3 servers)
+- [x] Connection types (request, event, data, stream, auth, deploy, depends) with their own line style; a new connection opens its properties
+- [x] Technology brand logos; redesigned blocks
+- [x] Model picker per project (list comes from your API key)
+- [x] Startup step that adds new columns to an existing database

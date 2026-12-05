@@ -1,6 +1,16 @@
 export type BlockKind =
-  | "frontend" | "backend" | "api" | "database" | "cache" | "queue"
-  | "auth" | "storage" | "worker" | "gateway" | "external";
+  | "frontend" | "mobile" | "desktop" | "user"
+  | "gateway" | "load_balancer" | "cdn" | "firewall"
+  | "backend" | "api" | "server" | "container" | "function" | "worker" | "scheduler"
+  | "database" | "cache" | "storage" | "search" | "warehouse" | "vector_db"
+  | "queue" | "event_bus" | "notification" | "webhook"
+  | "llm" | "agent" | "mcp"
+  | "auth" | "secrets"
+  | "monitoring" | "logging" | "ci_cd"
+  | "external" | "payment"
+  | "group_docker" | "group_k8s" | "group_network" | "group_server" | "group";
+
+export type EdgeKind = "request" | "event" | "data" | "stream" | "auth" | "deploy" | "depends";
 
 export type Block = {
   id: string;
@@ -9,8 +19,12 @@ export type Block = {
   description: string;
   operations: string[];
   tech: string | null;
-  x: number;
+  x: number; // relative to the parent group when parent_id is set
   y: number;
+  parent_id: string | null; // the group block this one sits inside
+  instances: number; // how many copies run (e.g. 3 servers)
+  width: number | null; // groups only
+  height: number | null;
 };
 
 export type ApiEdge = {
@@ -20,6 +34,7 @@ export type ApiEdge = {
   label: string;
   description: string;
   protocol: string | null;
+  kind: EdgeKind;
 };
 
 export type Task = {
@@ -49,7 +64,7 @@ export type TaskArea = "design" | "frontend" | "backend" | "infra" | "security";
 export type TaskPatch = Partial<Pick<Task, "title" | "done" | "branch">> & { area?: TaskArea };
 
 export type BlockPatch = Partial<Omit<Block, "id">>;
-export type EdgePatch = Partial<Pick<ApiEdge, "label" | "description" | "protocol">>;
+export type EdgePatch = Partial<Pick<ApiEdge, "label" | "description" | "protocol" | "kind">>;
 export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "repo_url" | "default_model">>;
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
@@ -91,6 +106,7 @@ export const api = {
       json("POST", { mode, instructions })
     ),
 
+  listModels: () => req<{ id: string; name: string }[]>("/ai/models"),
   getChat: (id: string) => req<ChatMessage[]>(`/projects/${id}/chat`),
   sendChat: (id: string, content: string) => req<ChatMessage[]>(`/projects/${id}/chat`, json("POST", { content })),
   clearChat: (id: string) => req<void>(`/projects/${id}/chat`, { method: "DELETE" }),

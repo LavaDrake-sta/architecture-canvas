@@ -39,7 +39,7 @@
 
 ---
 
-## 3. ארבעה מסלולים מקצה לקצה
+## 3. מסלולים מקצה לקצה
 
 ### א. מוסיפים קוביה (לחיצה על "Database" בפלטה)
 1. `components/Palette.tsx` — הכפתור קורא ל-`onAdd("database")`.
@@ -81,6 +81,22 @@
    - המסמך נשמר בטבלה `SpecDocument`, אחד לכל שפה, כדי שלא יצטרכו לשלם עליו שוב בכל פתיחה.
    - `export/specDoc.ts` → `specHtml()` הופך אותו לעמוד מעוצב עם הדיאגרמה כאיור 1, ו-`specMarkdown()` לקובץ ‎.md.
 
+### ה. קופסאות (Docker host, Kubernetes, רשת) וקוביות בתוכן
+- קופסה היא קוביה רגילה בטבלה `blocks`, עם `kind` שמתחיל ב-`group` ועם `width`/`height`. קוביה שנמצאת בתוכה מחזיקה `parent_id`, וה-x/y שלה **יחסיים לקופסה**, כמו ב-React Flow.
+- `App.tsx` → `onDragStop()`: אחרי גרירה, `groupAt()` מוצא את הקופסה הקטנה ביותר שמרכז הקוביה נמצא בתוכה, ו-`setParent()` ממיר מיקום מוחלט ליחסי ושומר.
+- `sortNodes()` מסדר את הצמתים כך שקופסה תמיד מופיעה לפני מה שבתוכה, כי React Flow דורש את זה.
+- מחיקת קופסה (`deleteBlocks`) לא מוחקת את מה שבתוכה: הקוביות עוברות לקופסה שמעליה ונשארות באותו מקום על המסך.
+- השרת בודק ב-`routers/projects.py` → `_check_parent()` שאפשר לשים קוביה רק בתוך קופסה, ושאין לולאה (קופסה בתוך עצמה).
+
+### ו. סוגי חיבורים, מספר מופעים ובחירת מודל
+- לכל חיבור יש `kind` (`request`, `event`, `data`, `stream`, `auth`, `deploy`, `depends`). `kinds.tsx` → `EDGE_KINDS` קובע צבע, קו מקווקו ואנימציה, ו-`toEdge()` ב-App מצייר לפי זה.
+- `instances` בקוביה: כמה עותקים רצים (למשל 3 שרתים). מוצג כ-×3 וכ"ערימה" של כרטיסים.
+- בחירת מודל: `GET /api/ai/models` שואל את Anthropic אילו מודלים המפתח שלך יכול להשתמש בהם. הבחירה נשמרת בפרויקט (`default_model`), ו-`ai._model_for()` משתמש בה.
+- לוגו של טכנולוגיה (PostgreSQL, Redis, Docker…) נבחר אוטומטית לפי מה שכתוב בשדה Technology: `kinds.tsx` → `techLogo()`.
+
+### ז. עמודות חדשות במסד נתונים קיים
+`db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
+
 ---
 
 ## 4. מפת קבצים מלאה
@@ -106,9 +122,9 @@
 | `main.tsx` | טוען את React ואת ה-CSS |
 | `App.tsx` | המסך כולו: בר עליון, פאנל שמאלי, קנבס, פאנל ימני. מחזיק את ה-state (`project`, `nodes`, `edges`) ואת כל הפעולות |
 | `api.ts` | טיפוסים + כל הקריאות לשרת. כל שינוי ב-schemas.py צריך שינוי מקביל כאן |
-| `kinds.tsx` | רשימת סוגי הקוביות: לוגו, צבע, הסבר. **להוספת סוג קוביה:** כאן + ב-`BlockKind` ב-models.py |
+| `kinds.tsx` | כל סוגי הקוביות לפי קטגוריות (לוגו, צבע, הסבר), קופסאות, לוגואים של טכנולוגיות, וסוגי חיבורים |
 | `components/Palette.tsx` | פלטת הרכיבים (גרירה/לחיצה) |
-| `components/BlockNode.tsx` | איך קוביה נראית על הקנבס, כולל נקודות החיבור בארבעת הצדדים |
+| `components/BlockNode.tsx` | איך קוביה (`BlockNode`) וקופסה (`GroupNode`, עם שינוי גודל) נראות על הקנבס, כולל נקודות החיבור |
 | `components/LayersPanel.tsx` | רשימת הקוביות בצד (כמו שכבות): בחירה, שינוי שם, מחיקה |
 | `components/PropertiesPanel.tsx` | עריכת קוביה / חיבור / פרויקט. שדות טקסט נשמרים כשיוצאים מהם (blur) |
 | `components/TasksPanel.tsx` | מטלות: הוספה, וי, סינון, הצעה מ-AI |
@@ -145,8 +161,11 @@
 
 | רוצה ל... | קבצים |
 |---|---|
-| להוסיף סוג קוביה (למשל CDN) | `models.py` (`BlockKind`), `kinds.tsx`, ‏`ai.py` (`TIER`) |
-| להוסיף שדה לקוביה | `models.py`, ‏`schemas.py`, ‏`api.ts`, ‏`PropertiesPanel.tsx` (ומחיקת `canvas.db`, כי אין עדיין migrations) |
+| להוסיף סוג קוביה | `models.py` (`BlockKind`), ‏`kinds.tsx` (`KINDS`), ‏`api.ts` (`BlockKind`), ‏`ai.py` (`TIER`) |
+| להוסיף סוג קופסה | אותם קבצים, עם שם שמתחיל ב-`group` |
+| להוסיף לוגו לטכנולוגיה | `kinds.tsx` → `TECH` |
+| להוסיף סוג חיבור | `models.py` (`EdgeKind`), ‏`kinds.tsx` (`EDGE_KINDS`), ‏`api.ts` (`EdgeKind`) |
+| להוסיף שדה לקוביה | `models.py`, ‏`schemas.py`, ‏`api.ts`, ‏`PropertiesPanel.tsx`. העמודה תתווסף אוטומטית בהפעלה הבאה (`add_missing_columns`) |
 | לשנות איך קלוד מצייר | `ai.py`: ‏`SYSTEM`, ‏`DIAGRAM_TOOL`, ‏`_prompt()` |
 | לשנות את מה שקלוד יודע בצ'אט | `ai.py`: ‏`CHAT_SYSTEM`, ‏`_context()` |
 | להחליף מודל | `.env`: ‏`AI_MODEL=...` |
