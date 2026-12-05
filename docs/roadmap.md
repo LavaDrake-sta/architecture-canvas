@@ -59,3 +59,10 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Technology brand logos; redesigned blocks
 - [x] Model picker per project (list comes from your API key)
 - [x] Startup step that adds new columns to an existing database
+
+## Database
+- [x] Postgres 16 in Docker is the default database (data volume, auto-restart, health check)
+- [x] `app/tools/copy_db.py` copies all data between databases; SQLite data moved to Postgres
+- [x] `/health` shows the database in use
+- [ ] Shared cloud Postgres for desktop + laptop (same copy_db command, different target)
+- [ ] Alembic migrations once the schema settles

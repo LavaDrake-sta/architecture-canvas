@@ -8,7 +8,8 @@ _sqlite = settings.database_url.startswith("sqlite")
 engine = create_engine(
     settings.database_url,
     pool_pre_ping=True,
-    connect_args={"check_same_thread": False} if _sqlite else {},
+    # SQLite: allow use from FastAPI's worker threads. Postgres: fail fast if the database isn't running.
+    connect_args={"check_same_thread": False} if _sqlite else {"connect_timeout": 5},
 )
 if _sqlite:
     # SQLite ignores foreign keys (and ON DELETE CASCADE) unless this is switched on per connection.

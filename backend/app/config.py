@@ -7,7 +7,7 @@ class Settings(BaseSettings):
         env_file=Path(__file__).resolve().parents[2] / ".env", extra="ignore"
     )
 
-    database_url: str = "postgresql+psycopg://canvas:canvas@localhost:5432/canvas"
+    database_url: str = "postgresql+psycopg://canvas:canvas@127.0.0.1:5432/canvas"
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
     github_token: str = ""

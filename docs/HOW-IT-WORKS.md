@@ -10,7 +10,7 @@
 ```
  דפדפן (React)                         שרת (FastAPI)                      אחסון / חוץ
 ┌──────────────────────┐   HTTP/JSON   ┌───────────────────────────┐     ┌──────────────────┐
-│ App.tsx + components │ ───/api/...─▶ │ routers/*.py  (נקודות API) │ ──▶ │ canvas.db (SQLite)│
+│ App.tsx + components │ ───/api/...─▶ │ routers/*.py  (נקודות API) │ ──▶ │ Postgres (Docker)│
 │ api.ts (כל הקריאות)  │ ◀──────────── │ models.py / schemas.py     │     └──────────────────┘
 └──────────────────────┘               │ ai.py ─────────────────────┼───▶ Claude API (Anthropic)
      vite.config.ts                    │ spec.py (דיאגרמה ← טקסט)   │
@@ -94,7 +94,15 @@
 - בחירת מודל: `GET /api/ai/models` שואל את Anthropic אילו מודלים המפתח שלך יכול להשתמש בהם. הבחירה נשמרת בפרויקט (`default_model`), ו-`ai._model_for()` משתמש בה.
 - לוגו של טכנולוגיה (PostgreSQL, Redis, Docker…) נבחר אוטומטית לפי מה שכתוב בשדה Technology: `kinds.tsx` → `techLogo()`.
 
-### ז. עמודות חדשות במסד נתונים קיים
+### ז. מסד הנתונים: Postgres ב-Docker
+- Postgres 16 רץ בקונטיינר (`docker-compose.yml`). הנתונים נשמרים ב-volume בשם `pgdata`, אז הם לא נמחקים כשהקונטיינר נעצר.
+- `restart: unless-stopped`: הקונטיינר עולה לבד כש-Docker Desktop נפתח.
+- הכתובת ב-`.env` היא `127.0.0.1` ולא `localhost`. ב-Windows, ‏`localhost` מנסה קודם IPv6 ונתקע.
+- `http://localhost:8000/health` מראה איזה מסד נתונים השרת משתמש בו.
+- `app/tools/copy_db.py` מעתיק את כל הנתונים ממסד אחד לאחר (SQLite ← Postgres, או בעתיד ל-Postgres בענן).
+- המשימה **Run app (database + backend + frontend)** מעלה קודם את Postgres ואז את השרתים.
+
+### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
 ---
@@ -106,7 +114,8 @@
 |---|---|
 | `app/main.py` | נקודת הכניסה: יוצר את אפליקציית FastAPI, CORS, יוצר טבלאות בהפעלה, מחבר את ה-routers |
 | `app/config.py` | הגדרות מ-`.env`: כתובת מסד הנתונים, מפתח API, מודל ברירת מחדל |
-| `app/db.py` | חיבור למסד הנתונים; `get_db()` נותן session לכל בקשה. מפעיל foreign keys ב-SQLite (כדי שמחיקת קוביה תמחק את החיבורים שלה) |
+| `app/db.py` | חיבור למסד הנתונים (Postgres, או SQLite כגיבוי); `get_db()` נותן session לכל בקשה; `add_missing_columns()` |
+| `app/tools/copy_db.py` | העתקת כל הנתונים בין מסדי נתונים |
 | `app/models.py` | טבלאות (SQLAlchemy) |
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
@@ -143,7 +152,7 @@
 | `.env` | סודות והגדרות מקומיות. **לא נכנס ל-Git.** כאן שמים את `ANTHROPIC_API_KEY` |
 | `.env.example` | תבנית ל-`.env` (כן נכנס ל-Git, בלי ערכים אמיתיים) |
 | `.vscode/tasks.json` | המשימות שמריצים מ-Terminal ← Run Task |
-| `docker-compose.yml` | Postgres, למקרה שתרצה אותו במקום SQLite |
+| `docker-compose.yml` | Postgres 16, מסד הנתונים של הפרויקט |
 | `docs/roadmap.md` | השלבים ומה גמור |
 
 ---
@@ -180,6 +189,6 @@
 | משימה | מתי |
 |---|---|
 | `2. Backend: install` / `3. Frontend: install` | פעם ראשונה, או כשמשתנה `requirements.txt` / `package.json` |
-| `Run app (backend + frontend)` | בכל פעם שעובדים. ואז `http://localhost:5173` |
+| `Run app (database + backend + frontend)` | בכל פעם שעובדים (Docker Desktop פתוח). ואז `http://localhost:5173` |
 | `Backend: test` | אחרי שינויים בשרת |
 | `Git: commit & push` | מעלה ל-GitHub עם ההודעה שבקובץ `.git/NEXT_COMMIT_MSG` (או פשוט commit רגיל מ-Source Control) |

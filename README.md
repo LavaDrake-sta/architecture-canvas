@@ -12,10 +12,13 @@ and handing parts of it to Claude, which implements them on a git branch and rep
 Easiest: in VS Code, **Terminal > Run Task**:
 1. `2. Backend: install` and `3. Frontend: install` (first time only)
 2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (needed for AI Draw, chat and task suggestions)
-3. `Run app (backend + frontend)`, then open http://localhost:5173
+3. Open Docker Desktop, then run `Run app (database + backend + frontend)` and open http://localhost:5173
 
-The default database is SQLite (`backend/canvas.db`), no setup needed.
-For Postgres: `docker compose up -d db` and switch `DATABASE_URL` in `.env`.
+The database is Postgres 16 in Docker (`docker-compose.yml`, data kept in the `pgdata` volume).
+Check it with http://localhost:8000/health (shows which database is in use).
+No Docker? Switch `DATABASE_URL` in `.env` to the SQLite line (`backend/canvas.db`, no setup).
+Moving data between databases: `Database: copy SQLite to Postgres` task, or
+`python -m app.tools.copy_db --source <url> --target <url>` from `backend/` (e.g. to a cloud Postgres).
 
 Manual commands:
 ```bash

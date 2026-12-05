@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
@@ -37,4 +38,7 @@ app.include_router(assistant.models_router)
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    """Quick check that the server runs, and which database it uses."""
+    with engine.connect() as c:
+        c.execute(text("SELECT 1"))
+    return {"status": "ok", "database": engine.dialect.name}

@@ -29,6 +29,18 @@
       "problemMatcher": []
     },
     {
+      "label": "Database: copy SQLite to Postgres",
+      "type": "shell",
+      "windows": {
+        "command": ".venv\\Scripts\\python -m app.tools.copy_db --target postgresql+psycopg://canvas:canvas@127.0.0.1:5432/canvas"
+      },
+      "command": ".venv/bin/python -m app.tools.copy_db --target postgresql+psycopg://canvas:canvas@127.0.0.1:5432/canvas",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "2. Backend: install",
       "type": "shell",
       "windows": {
@@ -85,7 +97,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Run app (backend + frontend)",
+      "label": "Servers (backend + frontend)",
       "dependsOn": [
         "4. Backend: run",
         "5. Frontend: run"
@@ -100,6 +112,15 @@
       "options": {
         "cwd": "${workspaceFolder}"
       },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run app (database + backend + frontend)",
+      "dependsOn": [
+        "1. Database: start Postgres (Docker)",
+        "Servers (backend + frontend)"
+      ],
+      "dependsOrder": "sequence",
       "problemMatcher": []
     }
   ]
