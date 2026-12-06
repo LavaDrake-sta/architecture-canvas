@@ -1,3 +1,4 @@
+import { describe, report } from "./debug";
 export type BlockKind =
   | "frontend" | "mobile" | "desktop" | "user"
   | "gateway" | "load_balancer" | "cdn" | "firewall"
@@ -123,10 +124,19 @@ export type EdgePatch = Partial<Pick<ApiEdge, "label" | "description" | "protoco
 export type ProjectPatch = Partial<Pick<Project, "name" | "description" | "repo_url" | "default_model">>;
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...init,
-  });
+  const where = `${init?.method ?? "GET"} ${path}`;
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      headers: { "Content-Type": "application/json" },
+      ...init,
+    });
+  } catch (err) {
+    // The request never got an answer: the backend is down or restarting.
+    const message = `Can't reach the server (${where}). Is "4. Backend: run" running?`;
+    report({ kind: "network", where, message, detail: describe(err).detail });
+    throw new Error(message);
+  }
   if (!res.ok) {
     const text = await res.text();
     let detail = text;
@@ -136,6 +146,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* not JSON */
     }
+    // 4xx are answers we expect sometimes (not found, invalid input); 5xx and the Vite proxy's
+    // 502/504 (backend down) are bugs or outages worth recording.
+    if (res.status >= 500) report({ kind: "server", where, message: `${res.status}: ${detail.slice(0, 300)}`, detail: text });
     throw new Error(`${res.status}: ${detail}`);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
@@ -185,6 +198,8 @@ export const api = {
     init: (id: string, body: { repo_name: string; folder?: string | null; create_github: boolean; private: boolean }) =>
       req<GitStatus>(`/projects/${id}/git/init`, json("POST", body)),
     link: (id: string, body: { folder?: string; clone_url?: string }) => req<GitStatus>(`/projects/${id}/git/link`, json("POST", body)),
+    createGithub: (id: string, repo_name: string, priv = true) =>
+      req<GitStatus>(`/projects/${id}/git/github`, json("POST", { repo_name, private: priv })),
     setRemote: (id: string, url: string) => req<GitStatus>(`/projects/${id}/git/remote`, json("POST", { clone_url: url })),
     syncDocs: (id: string, diagram_svg: string | null, push = true) =>
       req<GitStatus>(`/projects/${id}/git/sync-docs`, json("POST", { diagram_svg, push })),

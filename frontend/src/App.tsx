@@ -11,6 +11,7 @@ import { LayersPanel } from "./components/LayersPanel";
 import { Palette } from "./components/Palette";
 import { TasksPanel } from "./components/TasksPanel";
 import { ChatPanel } from "./components/ChatPanel";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { GitPanel } from "./components/GitPanel";
 import { BuildDialog } from "./components/BuildDialog";
 import { TerminalPanel } from "./components/TerminalPanel";
@@ -535,7 +536,11 @@ function Editor() {
           <Controls />
           <MiniMap pannable zoomable />
         </ReactFlow>
-        {termOpen && <TerminalPanel key={project.id} projectId={project.id} folder={project.local_path} onClose={() => setTermOpen(false)} />}
+        {termOpen && (
+          <ErrorBoundary key={project.id} name="the terminal" compact>
+            <TerminalPanel projectId={project.id} folder={project.local_path} onClose={() => setTermOpen(false)} />
+          </ErrorBoundary>
+        )}
       </main>
 
       <aside className="right">
@@ -547,6 +552,7 @@ function Editor() {
           <button className={panel === "chat" ? "active" : ""} onClick={() => setPanel("chat")}>Chat</button>
           <button className={panel === "git" ? "active" : ""} onClick={() => setPanel("git")}>Git</button>
         </div>
+        <ErrorBoundary key={`${panel}-${project.id}`} name={`the ${panel === "props" ? "Properties" : panel} panel`} compact>
         {panel === "git" ? (
           <GitPanel
             key={project.id}
@@ -639,15 +645,21 @@ function Editor() {
             }}
           />
         )}
+        </ErrorBoundary>
       </aside>
 
       {error && (
         <div className="toast" onClick={() => setError(null)}>{error} <span className="muted">(click to close)</span></div>
       )}
 
-      {specOpen && <SpecDialog project={project} onClose={() => setSpecOpen(false)} />}
+      {specOpen && (
+        <ErrorBoundary name="the specification dialog">
+          <SpecDialog project={project} onClose={() => setSpecOpen(false)} />
+        </ErrorBoundary>
+      )}
 
       {build && (
+        <ErrorBoundary name="Build with Claude">
         <BuildDialog
           project={project}
           selectedBlockIds={nodes.filter((n) => n.selected).map((n) => n.id)}
@@ -655,9 +667,11 @@ function Editor() {
           onClose={() => setBuild(null)}
           onFinished={reloadTasks}
         />
+        </ErrorBoundary>
       )}
 
       {aiOpen && (
+        <ErrorBoundary name="AI Draw">
         <AiDrawDialog
           project={project}
           onClose={() => setAiOpen(false)}
@@ -671,6 +685,7 @@ function Editor() {
             return res.notes;
           }}
         />
+        </ErrorBoundary>
       )}
 
       {spec !== null && (

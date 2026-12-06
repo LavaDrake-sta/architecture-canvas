@@ -118,6 +118,24 @@
 - **Sync diagram → CLAUDE.md:** כותב את הדיאגרמה ל-`CLAUDE.md` (בתוך בלוק מסומן, כך שמה שכתבת בעצמך בקובץ נשמר), ל-`docs/ARCHITECTURE.md` ול-`docs/architecture.svg`, ואז commit ו-push. כש-Claude Code או Claude Desktop פותחים את התיקייה, הם קוראים את `CLAUDE.md` ויודעים מה הארכיטקטורה.
 - **Claude Project kit:** מוריד קובץ הקשר (`... - Claude context.md`) ופותח את claude.ai/projects. מעלים את הקובץ ל-Project בעצמך, כי ל-claude.ai Projects אין API.
 - **Folder / VS Code:** פותחים את התיקייה בסייר הקבצים או ב-VS Code.
+- **Create private repo on GitHub:** הכפתור מופיע כשיש ריפו מקומי שעוד לא מחובר ל-GitHub, למשל כשהניסיון הראשון נכשל. הוא קורא ל-`POST /git/github` ← `gitops.create_github_repo()`, יוצר את הריפו ודוחף אליו. אין צורך להתחיל מחדש.
+- **Link:** אם יצרת ריפו ריק ב-github.com בעצמך, מדביקים את הכתובת שלו, והשרת מחבר ודוחף (`POST /git/remote`).
+
+**איך יוצרים ריפו ב-GitHub, ולמה זה נכשל עם 403:**
+1. `create_github_repo()` מנסה קודם עם **GitHub CLI** (`gh repo create ... --push`). הוא משתמש בהתחברות שלך ל-GitHub, וזו הדרך המומלצת.
+2. אם `gh` לא מותקן, הוא שולח בקשה ל-API של GitHub עם `GITHUB_TOKEN` מ-`.env`.
+3. הטוקן שלנו הוא **fine-grained**, ומוגבל לריפו אחד (`architecture-canvas`). אין לו הרשאה ליצור ריפו חדש, ולכן GitHub מחזיר **403 Resource not accessible by personal access token**. זה בכוונה: טוקן שדולף לא יכול לעשות הרבה נזק.
+4. גם כש-GitHub נכשל, הריפו המקומי כבר נוצר עם commit ראשון. השגיאה המלאה מופיעה ב-Activity.
+
+**התקנה חד-פעמית של GitHub CLI (פותרת את ה-403):**
+```
+winget install GitHub.cli
+```
+סוגרים ופותחים מחדש את VS Code, ואז:
+```
+gh auth login
+```
+בוחרים GitHub.com ← HTTPS ← Login with a web browser. אחר כך לוחצים בלשונית Git על **Create private repo on GitHub**. בראש הלשונית יופיע "(GitHub CLI)" במקום "(GITHUB_TOKEN)".
 
 ### י. Build with Claude: קלוד כותב את הקוד (שלב 3)
 1. `components/BuildDialog.tsx`: בוחרים מה לבנות (קוביות שנבחרו, מטלה, או כל המערכת), מיקוד (backend, ‏frontend וכו') והוראות. אפשר להתחיל גם מכפתור הפטיש ליד מטלה.
@@ -148,6 +166,15 @@
 5. הסביבה של הטרמינל לא כוללת את `ANTHROPIC_API_KEY` ו-`GITHUB_TOKEN`, כדי שהמפתחות לא יודפסו בטעות. ‏`claude` ו-`gh` משתמשים בהתחברות הרגילה שלך.
 6. הטרמינל עובד רק כשהשרת רץ על המחשב שלך (127.0.0.1). אם האפליקציה תעלה לשרת ציבורי, צריך לכבות אותו או להוסיף התחברות.
 
+### יב. שגיאות: איך יודעים איפה נפלנו
+אנחנו בשלב ניסויים, אז כל שגיאה נתפסת ונרשמת בשני מקומות: בדף ובטרמינל של השרת.
+1. **קריסה של חלק במסך** (`components/ErrorBoundary.tsx`): כל לשונית בפאנל הימני, הטרמינל וכל חלון (Build, ‏AI Draw, אפיון) עטופים ב-Error Boundary. אם אחד מהם קורס, רק הוא מוחלף בקופסה אדומה עם ההודעה, פרטים טכניים, **Try again** ו-**Copy details**. שאר המסך ממשיך לעבוד. כל האפליקציה עטופה גם היא, כך שאין יותר מסך לבן.
+2. **כפתור הבאג האדום** (`components/DebugPanel.tsx`, ‏`debug.ts`): מופיע למטה משמאל ברגע שקרתה שגיאה, עם מספר השגיאות. לחיצה מציגה את הרשימה: קריסות, שגיאות JavaScript, ‏Promise שנכשל, תשובות 5xx מהשרת, ו"השרת לא זמין". **Copy all** מעתיק הכול, וזה מה שכדאי לשלוח לי.
+3. **בקשות לשרת** (`api.ts` ← `req`): כל שגיאה אומרת איזו בקשה נכשלה (למשל `POST /projects/.../git/sync-docs`). אם השרת לא עונה, ההודעה אומרת להריץ את **4. Backend: run**.
+4. **בצד השרת** (`main.py` ← `unexpected_error`, ‏`routers/debug.py`): כל חריגה לא צפויה מודפסת בטרמינל של **4. Backend: run** עם traceback מלא, והדפדפן מקבל הודעה קצרה עם שם הבקשה וסוג השגיאה. גם השגיאות מהדפדפן נשלחות לשרת (`POST /debug/client-error`) ומודפסות באותו טרמינל, בשורות שמתחילות ב-`BROWSER`. ב-`http://127.0.0.1:8000/debug/errors` רואים את 100 השגיאות האחרונות משני הצדדים.
+
+**הבאג שגילינו כך:** Sync בלשונית Git גרם למסך לבן. ‏`useEffect(() => ref.scrollIntoView())` מחזיר את מה ש-`scrollIntoView` מחזירה, ובדפדפנים חדשים זה Promise. ‏React חושב שזו פונקציית ניקוי, מנסה להריץ אותה וקורס ("destroy is not a function"). הפתרון: לשים סוגריים מסולסלים, כך שה-effect לא מחזיר כלום.
+
 ### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
@@ -175,6 +202,7 @@
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
 | `app/routers/assistant.py` | צ'אט, הצעת מטלות ומסמך אפיון |
 | `app/chat_tools.py` | הכלים שקלוד משתמש בהם כדי לערוך את הדיאגרמה מהצ'אט, ו-Undo |
+| `app/routers/debug.py` | קבלת שגיאות מהדפדפן, ו-`/debug/errors` |
 | `app/spec.py` | דיאגרמה ← טקסט (גם לכפתור Prompt וגם להקשר של קלוד) |
 | `app/ai.py` | כל הקריאות לקלוד + `layout()` |
 | `tests/test_ai_draw.py`, `tests/test_assistant.py` | בדיקות שמחליפות את קלוד בתשובה מדומה (לא עולות כסף). מריצים עם המשימה **Backend: test** |
@@ -196,6 +224,8 @@
 | `components/BuildDialog.tsx` | חלון Build with Claude: בחירה, יומן חי, דוח וקישור ל-PR |
 | `components/GitPanel.tsx` | לשונית Git: ריפו, סנכרון CLAUDE.md, pull/push, יומן פעולות, Claude Project kit |
 | `components/TerminalPanel.tsx` | הטרמינל בתחתית הקנבס (xterm.js + WebSocket) |
+| `components/ErrorBoundary.tsx` | תופס קריסה של חלק במסך ומציג מה נשבר |
+| `components/DebugPanel.tsx`, `debug.ts` | כפתור הבאג: רשימת כל השגיאות, ושליחה שלהן לשרת |
 | `components/AiDrawDialog.tsx` | חלון AI Draw |
 | `components/ExportMenu.tsx` | תפריט Export |
 | `components/SpecDialog.tsx` | מסמך האפיון: יצירה, תצוגה מקדימה, PDF, ‏Markdown |
@@ -252,4 +282,6 @@
 | `2. Backend: install` / `3. Frontend: install` | פעם ראשונה, או כשמשתנה `requirements.txt` / `package.json` |
 | `Run app (database + backend + frontend)` | בכל פעם שעובדים (Docker Desktop פתוח). ואז `http://localhost:5173` |
 | `Backend: test` | אחרי שינויים בשרת |
+| `Check tools (git, gh, claude, code)` | לבדוק מה מותקן. אם `gh` חסר, ראה "איך יוצרים ריפו ב-GitHub" בסעיף ט |
+| `Claude sandbox: build image` / `Claude sandbox: check it works` | פעם אחת, לפני Build with Claude ב-sandbox (סעיף י, 8) |
 | `Git: commit & push` | מעלה ל-GitHub עם ההודעה שבקובץ `.git/NEXT_COMMIT_MSG` (או פשוט commit רגיל מ-Source Control) |

@@ -72,7 +72,10 @@ export function BuildDialog({ project, selectedBlockIds, taskId = null, onClose,
     return () => clearInterval(t);
   }, [run?.id, active, project.id, onFinished]);
 
-  useEffect(() => logEnd.current?.scrollIntoView({ block: "nearest" }), [run?.log]);
+  // Braces matter: scrollIntoView returns a Promise in new browsers, and an effect must not return one.
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [run?.log]);
 
   const start = async () => {
     setStarting(true);

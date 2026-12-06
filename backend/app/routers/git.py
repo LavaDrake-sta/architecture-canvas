@@ -97,6 +97,21 @@ def git_link(project_id: str, body: schemas.GitLinkIn, db: Session = Depends(get
     return gitops.status(p.id, path)
 
 
+@router.post("/github")
+def git_create_github(project_id: str, body: schemas.GitHubCreateIn, db: Session = Depends(get_db)):
+    """Create the GitHub repo for a local repo that has none yet (e.g. after the first try failed), then push."""
+    p = _project(db, project_id)
+    path = _path(p)
+    if "origin" in gitops.run(p.id, ["git", "remote"], path, check=False).split():
+        raise HTTPException(400, "This repo is already connected to a remote.")
+    try:
+        p.repo_url = gitops.web_url(gitops.create_github_repo(p.id, path, body.repo_name, body.private))
+    except gitops.GitError as e:
+        _fail(e)
+    db.commit()
+    return gitops.status(p.id, path)
+
+
 @router.post("/remote")
 def git_set_remote(project_id: str, body: schemas.GitLinkIn, db: Session = Depends(get_db)):
     """Connect the local repo to a GitHub repo you created on github.com, then push."""

@@ -34,7 +34,10 @@ export function GitPanel({ project, onLinked }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
-  useEffect(() => logEnd.current?.scrollIntoView({ block: "nearest" }), [st?.log.length]);
+  // Braces matter: scrollIntoView returns a Promise in new browsers, and an effect must not return one.
+  useEffect(() => {
+    logEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [st?.log.length]);
 
   const act = async (label: string, fn: () => Promise<GitStatus | unknown>, linked = false) => {
     setBusy(label);
@@ -162,7 +165,18 @@ ${tasks}
         </a>
       ) : (
         <div className="git-noremote">
-          <span className="muted small">Not on GitHub yet. Create an empty repo on github.com and paste its URL:</span>
+          <span className="muted small">Not on GitHub yet.</span>
+          <button className="btn primary" disabled={!!busy}
+            title={st.gh ? "Uses the GitHub CLI (your gh login)" : "Uses GITHUB_TOKEN. Installing the GitHub CLI (gh) works better."}
+            onClick={() => act("github", () => api.git.createGithub(project.id, (st.local_path ?? project.name).split(/[\\/]/).pop()!.replace(/[^A-Za-z0-9._-]+/g, "-")), true)}>
+            <LuGithub size={14} /> Create private repo on GitHub
+          </button>
+          {!st.gh && (
+            <span className="muted small">
+              Tip: install the GitHub CLI once (<code>winget install GitHub.cli</code>, then <code>gh auth login</code>) and this button uses your GitHub login.
+            </span>
+          )}
+          <span className="muted small">Or create an empty repo on github.com yourself and paste its URL:</span>
           <div className="op-row">
             <input value={remoteUrl} onChange={(e) => setRemoteUrl(e.target.value)} placeholder="https://github.com/you/repo.git" />
             <button className="btn primary" disabled={!remoteUrl || !!busy} onClick={() => act("remote", () => api.git.setRemote(project.id, remoteUrl), true)}>

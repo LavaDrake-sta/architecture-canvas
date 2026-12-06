@@ -173,6 +173,11 @@ class GitInitIn(BaseModel):
     private: bool = True
 
 
+class GitHubCreateIn(BaseModel):
+    repo_name: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9._-]+$")
+    private: bool = True
+
+
 class GitLinkIn(BaseModel):
     folder: str | None = None  # an existing folder on this computer
     clone_url: str | None = None  # or clone this repo into <workspace_dir>
