@@ -87,6 +87,9 @@
     {
       "label": "3. Frontend: install",
       "type": "shell",
+      "windows": {
+        "command": "npm.cmd install"
+      },
       "command": "npm install",
       "options": {
         "cwd": "${workspaceFolder}/frontend"
@@ -109,6 +112,9 @@
     {
       "label": "5. Frontend: run",
       "type": "shell",
+      "windows": {
+        "command": "npm.cmd run dev"
+      },
       "command": "npm run dev",
       "options": {
         "cwd": "${workspaceFolder}/frontend"

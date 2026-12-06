@@ -14,7 +14,9 @@ services:
       POSTGRES_PASSWORD: canvas
       POSTGRES_DB: canvas
     ports:
-      - "127.0.0.1:5432:5432" # only reachable from this computer
+      # only reachable from this computer. DB_PORT in .env changes the outside port
+      # (e.g. 5433 when another Postgres already uses 5432); match it in DATABASE_URL.
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped # starts again with Docker Desktop
