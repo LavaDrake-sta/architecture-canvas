@@ -17,8 +17,9 @@
      מעביר /api ← :8000                └───────────────────────────┘
 ```
 
-- **Frontend** רץ על `http://localhost:5173` (Vite).
-- **Backend** רץ על `http://localhost:8000` (uvicorn). תיעוד API חי: `http://localhost:8000/docs`.
+- **Frontend** רץ על `http://127.0.0.1:5173` (Vite).
+- **Backend** רץ על `http://127.0.0.1:8000` (uvicorn). תיעוד API חי: `http://127.0.0.1:8000/docs`.
+- שני השרתים מאזינים רק על `127.0.0.1` ולא על `localhost`. בחלק ממחשבי Windows, ‏`localhost` מוביל ל-IPv6 בלבד והדף לא נטען.
 - ה-frontend אף פעם לא פונה לפורט 8000 ישירות: הוא קורא ל-`/api/...`, ו-`vite.config.ts` מעביר את זה לשרת ומוריד את ה-`/api`.
 
 ---
@@ -36,6 +37,9 @@
 | 7 | `frontend/src/api.ts` | המראה של schemas.py בצד הלקוח: טיפוסי TypeScript + פונקציה לכל קריאה |
 | 8 | `frontend/src/App.tsx` | המסך הראשי: מחזיק את ה-state, מחבר בין כל הרכיבים |
 | 9 | `frontend/src/components/*` | כל חלק במסך בקובץ משלו (פירוט בסעיף 4) |
+| 10 | `backend/app/chat_tools.py` | הכלים שבהם קלוד עורך את הקנבס מהצ'אט, ו-Undo. דוגמה טובה ללולאת tool use |
+| 11 | `backend/app/gitops.py` | איך השרת מריץ git ו-gh, וכותב את CLAUDE.md מהדיאגרמה |
+| 12 | `backend/app/runner.py` + `sandbox.py` | Build with Claude: בראנץ', הרצת Claude Code (גם בתוך Docker), commit ו-PR |
 
 ---
 
@@ -107,9 +111,13 @@
 - Postgres 16 רץ בקונטיינר (`docker-compose.yml`). הנתונים נשמרים ב-volume בשם `pgdata`, אז הם לא נמחקים כשהקונטיינר נעצר.
 - `restart: unless-stopped`: הקונטיינר עולה לבד כש-Docker Desktop נפתח.
 - הכתובת ב-`.env` היא `127.0.0.1` ולא `localhost`. ב-Windows, ‏`localhost` מנסה קודם IPv6 ונתקע.
-- `http://localhost:8000/health` מראה איזה מסד נתונים השרת משתמש בו.
+- הפורט מבחוץ הוא 5432, אלא אם מגדירים `DB_PORT` ב-`.env` (למשל 5433, כשמסד Postgres אחר כבר תופס את 5432). צריך לעדכן את אותו פורט גם ב-`DATABASE_URL`.
+- `http://127.0.0.1:8000/health` מראה איזה מסד נתונים השרת משתמש בו.
 - `app/tools/copy_db.py` מעתיק את כל הנתונים ממסד אחד לאחר (SQLite ← Postgres, או בעתיד ל-Postgres בענן).
 - המשימה **Run app (database + backend + frontend)** מעלה קודם את Postgres ואז את השרתים.
+
+### ח. עמודות חדשות במסד נתונים קיים
+`db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
 ### ט. לשונית Git: ריפו לכל פרויקט, ו-CLAUDE.md שמתעדכן מהדיאגרמה
 - `components/GitPanel.tsx` → `routers/git.py` → `gitops.py`. השרת מריץ `git` (ו-`gh` אם מותקן) בתיקיית הפרויקט, עם רשימת ארגומנטים ובלי shell. כל פקודה והפלט שלה נשמרים ב-`gitops.LOG` ומוצגים בחלון "Activity" שנראה כמו טרמינל.
@@ -190,9 +198,6 @@ gh auth login
 
 התג הירוק בראש ה-README מראה את מצב ה-CI האחרון.
 
-### ח. עמודות חדשות במסד נתונים קיים
-`db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
-
 ---
 
 ## 4. מפת קבצים מלאה
@@ -258,7 +263,8 @@ gh auth login
 | `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf` | הרצת כל המערכת ב-Docker |
 | `.github/workflows/ci.yml` | ה-CI: בדיקות, בנייה ואימג'ים בכל push |
 | `.vscode/tasks.json` | המשימות שמריצים מ-Terminal ← Run Task |
-| `docker-compose.yml` | Postgres 16, מסד הנתונים של הפרויקט |
+| `docker-compose.yml` | ‏Postgres 16 לפיתוח (`docker compose up -d db`), וכל המערכת עם `--profile app`. הפורט בחוץ נקבע ב-`DB_PORT` |
+| `docs/examples/` | דוגמה: מסמך הארכיטקטורה המודפס של מערכת הדמו |
 | `docs/roadmap.md` | השלבים ומה גמור |
 
 ---
@@ -267,7 +273,10 @@ gh auth login
 
 - **Schema מול Model:** ‏`models.py` = איך הנתונים נשמרים במסד. ‏`schemas.py` = איך הם נראים מבחוץ. ההפרדה מאפשרת להסתיר שדות ולבדוק קלט.
 - **State כפול בקנבס:** ‏`project.blocks` (הנתונים) ו-`nodes` (מה ש-React Flow מצייר). כל שינוי עובר ב-`putBlock` / `dropBlocks`, שמעדכנות את שניהם יחד.
-- **Tool use:** במקום לבקש מקלוד "תחזיר JSON", מגדירים כלי עם סכמה ומחייבים אותו להשתמש בו (`tool_choice`). זה הרבה יותר אמין.
+- **Tool use:** במקום לבקש מקלוד "תחזיר JSON", מגדירים כלי עם סכמה ומחייבים אותו להשתמש בו (`tool_choice`). זה הרבה יותר אמין. מודלים שלא מקבלים חיוב כזה מקבלים `tool_choice: auto` והוראה מפורשת (`ai._call_tool`).
+- **לולאת tool use (סוכן):** בצ'אט קלוד מפעיל כלים שוב ושוב. השרת מריץ כל כלי ומחזיר את התוצאה, עד שקלוד עונה בטקסט (`ai.chat`). זה העיקרון שעליו בנוי כל סוכן AI, כולל Claude Code.
+- **Sandbox:** קוד שסוכן מריץ רץ בקונטיינר שרואה רק את תיקיית הפרויקט, בלי root ועם הגבלות משאבים. בגלל זה מותר שם יותר (`sandbox.py`).
+- **WebSocket ו-CORS:** ‏CORS לא מגן על WebSocket, ולכן הטרמינל בודק את כותרת ה-`Origin` בעצמו (`routers/terminal.py`).
 - **בדיקות בלי עלות:** בבדיקות מחליפים את `ai.draw` / `ai.chat` בפונקציה מזויפת, ובודקים שהשרת מטפל נכון בתשובה.
 
 ---
@@ -297,8 +306,35 @@ gh auth login
 | משימה | מתי |
 |---|---|
 | `2. Backend: install` / `3. Frontend: install` | פעם ראשונה, או כשמשתנה `requirements.txt` / `package.json` |
-| `Run app (database + backend + frontend)` | בכל פעם שעובדים (Docker Desktop פתוח). ואז `http://localhost:5173` |
+| `Run app (database + backend + frontend)` | בכל פעם שעובדים (Docker Desktop פתוח). ואז `http://127.0.0.1:5173` |
 | `Backend: test` | אחרי שינויים בשרת |
 | `Check tools (git, gh, claude, code)` | לבדוק מה מותקן. אם `gh` חסר, ראה "איך יוצרים ריפו ב-GitHub" בסעיף ט |
+| `Claude Code: install` / `Claude Code: create sandbox token` | פעם אחת במחשב חדש: מתקין את Claude Code ויוצר את הטוקן ל-`.env` (גם כש-`claude` לא ב-PATH) |
 | `Claude sandbox: build image` / `Claude sandbox: check it works` | פעם אחת, לפני Build with Claude ב-sandbox (סעיף י, 8) |
 | `Git: commit & push` | מעלה ל-GitHub עם ההודעה שבקובץ `.git/NEXT_COMMIT_MSG` (או פשוט commit רגיל מ-Source Control) |
+
+---
+
+## 8. התקנה במחשב חדש, ובעיות שכבר פגשנו
+
+**הסדר במחשב חדש:**
+1. מתקינים Docker Desktop, ‏Python 3.12, ‏Node 22, ‏git ו-VS Code.
+2. ‏`git clone`, ופותחים את התיקייה ב-VS Code (ולוחצים Trust).
+3. מעתיקים את `.env.example` ל-`.env` וממלאים בו את `ANTHROPIC_API_KEY`, ואם רוצים sandbox גם את `CLAUDE_CODE_OAUTH_TOKEN`.
+4. מריצים את המשימות **2. Backend: install** ו-**3. Frontend: install**, ואז **Run app**.
+5. בשביל Build with Claude ב-sandbox: ‏**Claude sandbox: build image**, ואז **Claude sandbox: check it works**.
+
+**בעיות שקרו בהתקנה על הלפטופ, ומה הפתרון:**
+
+| מה רואים | למה זה קורה | מה עושים |
+|---|---|---|
+| ‏`npm` נכשל עם `UnauthorizedAccess` / execution policy | ‏PowerShell חוסם את `npm.ps1` | המשימות כבר משתמשות ב-`npm.cmd`. בטרמינל: `npm.cmd install` |
+| ‏Postgres: ‏`port is already allocated` | מסד Postgres אחר במחשב כבר תופס את 5432 | ב-`.env`: ‏`DB_PORT=5433`, וב-`DATABASE_URL` לשנות ל-`:5433` |
+| הדף לא נטען ב-`localhost:5173` | ‏Vite האזין רק על IPv6 | ‏Vite מאזין עכשיו על `127.0.0.1`, ולכן פותחים `http://127.0.0.1:5173` |
+| ‏Vite קורס עם `Unterminated string literal` בתוך `node_modules` | הורדה נקטעה באמצע ברשת איטית, והקובץ חתוך | מריצים `npm.cmd ci`, שמוחק ומתקין מחדש |
+| ‏Git: ‏`Author identity unknown` | אין שם ואימייל של git במחשב | ‏`gitops._git_identity` משתמש בזהות ברירת מחדל ("Architecture Canvas"). כדי שה-commits יהיו בשמך: `git config --global user.name "..."` ו-`git config --global user.email "..."` |
+| ‏`claude` לא מזוהה אחרי ההתקנה | ההתקנה שמה אותו ב-`%USERPROFILE%\.local\bin`, שלא נמצא ב-PATH | המשימות מוצאות אותו שם לבד. אפשר להוסיף את התיקייה ל-PATH |
+| ההתקנה של Claude Code נכשלת: "file is being used by another process" | הורדה קודמת עוד רצה ברקע | מחכים שתסתיים (ברשת איטית זה לוקח כמה דקות) |
+| ‏AI Draw / צ'אט נכשלים עם `401` | ב-`ANTHROPIC_API_KEY` נמצא ה-ID של המפתח, לא המפתח | המפתח עצמו מוצג פעם אחת בלבד, ביצירה (`sk-ant-...`). אם הוא אבד, יוצרים מפתח חדש. זה לא עולה כלום |
+| ‏Claude Code בטרמינל של VS Code מחייב את ה-API ולא את המנוי | ‏VS Code טוען את `.env` לטרמינל, כולל `ANTHROPIC_API_KEY` | בטרמינל: `Remove-Item Env:ANTHROPIC_API_KEY`. ב-`/status` צריך להופיע המנוי |
+| שינוי בקוד השרת לא נטען | ‏`--reload` לא תמיד מזהה שינוי שנעשה מחוץ ל-Windows | שומרים שוב את הקובץ, או Restart Running Task ← **4. Backend: run** |

@@ -130,7 +130,7 @@ In VS Code, **Terminal > Run Task**:
 
 1. `2. Backend: install` and `3. Frontend: install` (first time only)
 2. Copy `.env.example` to `.env` and fill it in
-3. `Run app (database + backend + frontend)`, then open http://localhost:5173
+3. `Run app (database + backend + frontend)`, then open http://127.0.0.1:5173
 
 Or by hand:
 
@@ -141,24 +141,39 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate                  # Windows (source .venv/bin/activate on Mac/Linux)
 pip install -r requirements.txt
-uvicorn app.main:app --reload           # http://localhost:8000/docs
+uvicorn app.main:app --reload           # http://127.0.0.1:8000/docs
 
 cd ../frontend
 npm install
-npm run dev                             # http://localhost:5173
+npm run dev                             # http://127.0.0.1:5173
 ```
 
 **Build with Claude in the sandbox:** run the task `Claude sandbox: build image`, then
-`claude setup-token` and put the token in `.env` as `CLAUDE_CODE_OAUTH_TOKEN`
+`Claude Code: create sandbox token` (it runs `claude setup-token`; install Claude Code first with
+`Claude Code: install` if needed) and put the token in `.env` as `CLAUDE_CODE_OAUTH_TOKEN`
 (`CLAUDE_SANDBOX=docker` makes it the default). Check it with `Claude sandbox: check it works`.
 
 **GitHub repos from the Git tab:** install the GitHub CLI (`winget install GitHub.cli`) and run
 `gh auth login`.
 
+### Setting up on a new machine
+
+Things that came up when installing on a second Windows computer, all handled in the repo:
+
+| Symptom | Cause and fix |
+|---|---|
+| `npm` fails with an execution-policy error | PowerShell blocks `npm.ps1`; the tasks call `npm.cmd` |
+| Postgres: `port is already allocated` | Another Postgres uses 5432. Set `DB_PORT=5433` in `.env` and use `:5433` in `DATABASE_URL` |
+| The page doesn't load at `localhost:5173` | Vite listens on `127.0.0.1` (on some machines `localhost` meant IPv6 only); open http://127.0.0.1:5173 |
+| Vite crashes with `Unterminated string literal` in `node_modules` | A download was cut off; reinstall with `npm ci` |
+| Git: `Author identity unknown` | No git user on the machine; commits use a fallback identity. Set your own with `git config --global user.name/user.email` |
+| `claude` is not recognized after installing | The installer puts it in `%USERPROFILE%\.local\bin`; the tasks find it there |
+| AI calls fail with `401` | `ANTHROPIC_API_KEY` must be the key itself (`sk-ant-...`), not its ID from the console |
+
 ## Tests
 
 Six test suites cover the API, AI Draw, chat edits and undo, the Git tab and the whole
-Build with Claude flow. Claude is replaced by fakes, so they need no API key:
+Build with Claude flow, including the sandbox command. Claude is replaced by fakes, so they need no API key:
 
 ```bash
 cd backend
