@@ -93,6 +93,6 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Whole app in Docker with one command (`docker compose --profile app up --build`, nginx + WebSocket)
 - [x] GitHub Actions CI: backend tests, frontend build, Docker images, smoke test of the running stack
 - [x] README: features, architecture diagram, quick start, security notes
-- [ ] Screenshots / GIF in the README
+- [x] Screenshots in the README, an example architecture PDF, and a demo video
 - [ ] Make the repo public (history checked: no secrets committed)
 - [ ] LinkedIn post

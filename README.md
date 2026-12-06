@@ -13,14 +13,20 @@ inside a Docker sandbox.
 I built it to learn infrastructure hands-on: databases, Docker, git automation, WebSockets,
 pseudo-terminals, and agent loops with tool use.
 
-<!-- Screenshots: save canvas.png, chat-edits.png and build-sandbox.png in docs/screenshots/,
-     then remove this comment's start and end lines so they show up.
-![The canvas: blocks, boxes and typed connections](docs/screenshots/canvas.png)
+![The canvas: a sync platform for two APIs, drawn by Claude from a description](docs/screenshots/canvas.png)
 
-| Chat edits the canvas (with undo) | Build with Claude in a Docker sandbox |
+| Chat edits the canvas (with undo) | A role prompt for every component |
 |---|---|
-| ![Chat](docs/screenshots/chat-edits.png) | ![Build](docs/screenshots/build-sandbox.png) |
--->
+| ![Chat](docs/screenshots/chat-edits.png) | ![Role prompt](docs/screenshots/role-prompt.png) |
+
+| Build with Claude in a Docker sandbox |
+|---|
+| ![Build](docs/screenshots/build-sandbox.png) |
+
+**Example:** [the print-ready architecture document](docs/examples/dual-api-sync-platform.pdf) for the system above
+(A3: the diagram, a role prompt for each of the 18 components, and every connection). It was made end to end in the app:
+a written system definition, AI Draw, a few chat edits, then Build with Claude implemented the rate-limit guard
+(18 files, 20 passing tests) in the sandbox.
 
 ## What it does
 
