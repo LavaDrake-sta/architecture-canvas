@@ -25,9 +25,33 @@ class GitError(Exception):
     pass
 
 
+FALLBACK_IDENTITY = {"GIT_AUTHOR_NAME": "Architecture Canvas", "GIT_AUTHOR_EMAIL": "canvas@localhost",
+                     "GIT_COMMITTER_NAME": "Architecture Canvas", "GIT_COMMITTER_EMAIL": "canvas@localhost"}
+
+
+def _git_identity(cwd: str | Path) -> dict[str, str]:
+    """Fallback author for commits when git has no user.name/email (a fresh computer).
+
+    git refuses to commit without one ("Author identity unknown"). We check inside the repo
+    being committed (its own config, then global and system), and fill it in only when it is
+    missing, so your own git identity always wins. Set it for real with
+    `git config --global user.name "..."` and `git config --global user.email "..."`.
+    """
+    if "GIT_AUTHOR_EMAIL" in os.environ:
+        return {}
+    try:
+        has = subprocess.run(["git", "config", "--get", "user.email"], cwd=str(cwd),
+                             capture_output=True, text=True, timeout=10)
+        return {} if has.stdout.strip() else FALLBACK_IDENTITY
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+
+
 def run(project_id: str, args: list[str], cwd: str | Path, check: bool = True, timeout: int = 120) -> str:
     """Run a command, log it, return stdout. Raises GitError with the output when it fails."""
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    if args[:2] == ["git", "commit"]:
+        env.update(_git_identity(cwd))
     started = time.time()
     try:
         p = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, env=env,

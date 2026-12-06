@@ -50,6 +50,26 @@
       "problemMatcher": []
     },
     {
+      "label": "Claude Code: install",
+      "detail": "Installs the Claude Code CLI with npm (needed for Build with Claude without the sandbox, and for setup-token)",
+      "type": "shell",
+      "windows": {
+        "command": "npm.cmd install -g @anthropic-ai/claude-code; & \"$env:APPDATA\\npm\\claude.cmd\" --version"
+      },
+      "command": "npm install -g @anthropic-ai/claude-code && claude --version",
+      "problemMatcher": []
+    },
+    {
+      "label": "Claude Code: create sandbox token",
+      "detail": "Runs claude setup-token: log in in the browser, then copy the token into .env as CLAUDE_CODE_OAUTH_TOKEN",
+      "type": "shell",
+      "windows": {
+        "command": "Remove-Item Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue; $c = (Get-Command claude -ErrorAction SilentlyContinue).Source; if (-not $c) { $c = @(\"$env:USERPROFILE\\.local\\bin\\claude.exe\", \"$env:APPDATA\\npm\\claude.cmd\") | Where-Object { Test-Path $_ } | Select-Object -First 1 }; & $c setup-token"
+      },
+      "command": "env -u ANTHROPIC_API_KEY claude setup-token",
+      "problemMatcher": []
+    },
+    {
       "label": "Claude sandbox: build image",
       "detail": "Builds the Docker image Build with Claude uses as a sandbox (takes a few minutes the first time)",
       "type": "shell",
