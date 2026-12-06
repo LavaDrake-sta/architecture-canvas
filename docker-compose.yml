@@ -1,3 +1,11 @@
+# Two ways to use this file:
+#   Local development (default): only the database runs in Docker.
+#       docker compose up -d db          (VS Code task "1. Database: start Postgres")
+#   The whole app in Docker, one command (good for trying it out):
+#       docker compose --profile app up --build      then open http://localhost:8080
+#     AI Draw, chat, export and the Git tab work. Build with Claude and the terminal are meant
+#     to run on your own computer (local development), because they work on your folders.
+
 services:
   db:
     image: postgres:16
@@ -15,5 +23,39 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  backend:
+    profiles: ["app"]
+    build: ./backend
+    env_file:
+      - path: .env # ANTHROPIC_API_KEY etc. Optional: without it the AI features say so.
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://canvas:canvas@db:5432/canvas
+      CORS_ORIGINS: '["http://localhost:8080"]'
+      WORKSPACE_DIR: /workspace
+      CLAUDE_SANDBOX: "off"
+      GIT_AUTHOR_NAME: Architecture Canvas
+      GIT_AUTHOR_EMAIL: canvas@localhost
+      GIT_COMMITTER_NAME: Architecture Canvas
+      GIT_COMMITTER_EMAIL: canvas@localhost
+    volumes:
+      - workspace:/workspace # project repos created from the Git tab
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    profiles: ["app"]
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  workspace:
