@@ -132,12 +132,16 @@ class AIDrawOut(BaseModel):
 
 class ChatIn(BaseModel):
     content: str = Field(min_length=1, max_length=8000)
+    allow_edits: bool = True  # let Claude change the diagram while it answers
 
 
 class ChatMessageOut(ORM):
     id: str
     role: str
     content: str
+    changes: list[str] | None = None
+    undoable: bool = False
+    undone: bool | None = None
 
 
 class AITasksOut(BaseModel):

@@ -75,6 +75,7 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Activity log of every git command (terminal style)
 - [x] Claude Project kit: context file for a claude.ai Project
 - [x] Real interactive terminal in the page (xterm.js + WebSocket + ConPTY/pty, Origin check, secrets stripped)
+- [x] Chat edits the canvas: tool-use loop (add/update/delete/connect/tasks), one-click undo
 - [ ] Run Claude Code builds inside a Docker container (next)
 
 ## Phase 3: Build with Claude (done)

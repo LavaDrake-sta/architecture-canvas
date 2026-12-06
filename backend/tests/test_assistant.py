@@ -18,7 +18,7 @@ def main():
     Base.metadata.create_all(engine)
     seen_history = []
 
-    def fake_chat(project, history, text):
+    def fake_chat(project, history, text, editor=None):
         seen_history.append(list(history))
         return f"echo: {text}"
 

@@ -69,6 +69,15 @@
 
 **הצעת מטלות** (`Suggest tasks with AI` בלשונית Tasks) עובדת אותו דבר: `ai.suggest_tasks()` עם `TASKS_TOOL`, ו-`assistant.py` → `ai_tasks()` מקשר כל מטלה לקוביה לפי השם.
 
+**קלוד עורך את הקנבס מתוך הצ'אט** (כשהתיבה "Claude can edit the canvas" מסומנת):
+1. `routers/assistant.py` ← `send_chat()` יוצר `chat_tools.Editor`, ששומר קודם תמונת מצב (snapshot) של כל הדיאגרמה.
+2. `ai.chat()` שולח לקלוד את השיחה יחד עם 7 כלים: `add_block`, ‏`update_block`, ‏`delete_block`, ‏`connect`, ‏`update_connection`, ‏`disconnect`, ‏`add_task`. זו **לולאת tool use**: קלוד מבקש כלי, השרת מריץ אותו (`Editor.run`), התוצאה חוזרת לקלוד, וחוזר חלילה עד שהוא עונה בטקסט.
+3. קלוד מתייחס לקוביות לפי השם. אם הוא טעה בשם, הכלי מחזיר לו שגיאה עם רשימת השמות הקיימים, והוא מתקן לבד.
+4. כל השינויים והתשובה נשמרים ב-commit אחד. אם קלוד נכשל באמצע, שום דבר לא משתנה.
+5. ההודעה שומרת את רשימת השינויים ואת תמונת המצב (`ChatMessage.changes`, ‏`undo`). כפתור **Undo** קורא ל-`POST /chat/{id}/undo`, ו-`chat_tools.restore()` מחזיר את הדיאגרמה בדיוק כמו שהייתה. אפשר לבטל רק את השינוי האחרון, כדי לא לדרוס דברים בטעות.
+6. `ChatPanel.tsx` קורא אחרי זה ל-`refresh()` ב-`App.tsx`, שטוען את הדיאגרמה מחדש בלי להזיז את התצוגה.
+7. `tests/test_chat_edits.py` בודק את כל זה עם קלוד מדומה.
+
 ### ד. ייצוא: דיאגרמה ל-PDF ומסמך אפיון
 1. `components/ExportMenu.tsx` — התפריט Export בבר העליון.
 2. **דיאגרמה ל-PDF:** `export/diagramSvg.ts` → `buildDiagramSvg()` בונה SVG משלו (לא צילום מסך): כל קוביה הופכת לכרטיס עם שם, טכנולוגיה, תיאור ו"מה הרכיב עושה".
@@ -155,6 +164,7 @@
 | `app/schemas.py` | מבני קלט/פלט ל-API (Pydantic). `...In` = מה שנשלח, `...Out` = מה שחוזר, `...Patch` = עדכון חלקי |
 | `app/routers/projects.py` | פרויקטים, קוביות, חיבורים, מטלות, ‏`/spec` ו-AI Draw |
 | `app/routers/assistant.py` | צ'אט, הצעת מטלות ומסמך אפיון |
+| `app/chat_tools.py` | הכלים שקלוד משתמש בהם כדי לערוך את הדיאגרמה מהצ'אט, ו-Undo |
 | `app/spec.py` | דיאגרמה ← טקסט (גם לכפתור Prompt וגם להקשר של קלוד) |
 | `app/ai.py` | כל הקריאות לקלוד + `layout()` |
 | `tests/test_ai_draw.py`, `tests/test_assistant.py` | בדיקות שמחליפות את קלוד בתשובה מדומה (לא עולות כסף). מריצים עם המשימה **Backend: test** |

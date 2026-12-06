@@ -97,9 +97,9 @@
       "label": "Backend: test",
       "type": "shell",
       "windows": {
-        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }; if ($?) { .venv\\Scripts\\python -m tests.test_blocks }; if ($?) { .venv\\Scripts\\python -m tests.test_git }; if ($?) { .venv\\Scripts\\python -m tests.test_runs }"
+        "command": ".venv\\Scripts\\python -m tests.test_ai_draw; if ($?) { .venv\\Scripts\\python -m tests.test_assistant }; if ($?) { .venv\\Scripts\\python -m tests.test_blocks }; if ($?) { .venv\\Scripts\\python -m tests.test_git }; if ($?) { .venv\\Scripts\\python -m tests.test_runs }; if ($?) { .venv\\Scripts\\python -m tests.test_chat_edits }"
       },
-      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant && .venv/bin/python -m tests.test_blocks && .venv/bin/python -m tests.test_git && .venv/bin/python -m tests.test_runs",
+      "command": ".venv/bin/python -m tests.test_ai_draw && .venv/bin/python -m tests.test_assistant && .venv/bin/python -m tests.test_blocks && .venv/bin/python -m tests.test_git && .venv/bin/python -m tests.test_runs && .venv/bin/python -m tests.test_chat_edits",
       "options": {
         "cwd": "${workspaceFolder}/backend"
       },

@@ -46,7 +46,14 @@ export type Task = {
   branch: string | null;
 };
 
-export type ChatMessage = { id: string; role: "user" | "assistant"; content: string };
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  changes?: string[] | null; // diagram edits Claude made in this reply
+  undoable?: boolean;
+  undone?: boolean | null;
+};
 
 export type SpecDoc = { id: string; language: "he" | "en"; content: import("./export/specDoc").SpecContent; created_at: string };
 
@@ -146,7 +153,9 @@ export const api = {
 
   listModels: () => req<{ id: string; name: string }[]>("/ai/models"),
   getChat: (id: string) => req<ChatMessage[]>(`/projects/${id}/chat`),
-  sendChat: (id: string, content: string) => req<ChatMessage[]>(`/projects/${id}/chat`, json("POST", { content })),
+  sendChat: (id: string, content: string, allowEdits = true) =>
+    req<ChatMessage[]>(`/projects/${id}/chat`, json("POST", { content, allow_edits: allowEdits })),
+  undoChatEdits: (id: string, messageId: string) => req<Project>(`/projects/${id}/chat/${messageId}/undo`, { method: "POST" }),
   clearChat: (id: string) => req<void>(`/projects/${id}/chat`, { method: "DELETE" }),
   aiTasks: (id: string) => req<{ tasks: Task[]; notes: string }>(`/projects/${id}/ai/tasks`, { method: "POST" }),
 

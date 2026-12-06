@@ -47,6 +47,12 @@ app.include_router(runs.router)
 app.include_router(terminal.router)
 
 
+@app.get("/", include_in_schema=False)
+def root():
+    """This port is the API only. The app itself runs on the frontend port."""
+    return {"message": "Architecture Canvas API. Open the app at http://localhost:5173", "docs": "/docs"}
+
+
 @app.get("/health")
 def health():
     """Quick check that the server runs, and which database it uses."""

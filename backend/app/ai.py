@@ -115,23 +115,47 @@ def _client():
 
 
 def _call_tool(project: Project, system: str, tool: dict, messages: list[dict], max_tokens: int = 8000) -> dict:
-    """One Claude call that must answer through `tool`; returns the tool's input."""
+    """One Claude call that must answer through `tool`; returns the tool's input.
+
+    Most models accept a forced tool_choice. Some newer models (with built-in thinking)
+    refuse it with a 400, so we retry with tool_choice "auto" and a clear instruction
+    to call the tool. If the model still answers in plain text, we ask once more.
+    """
     anthropic, client = _client()
-    try:
-        msg = client.messages.create(
-            model=_model_for(project),
-            max_tokens=max_tokens,
-            system=system,
-            tools=[tool],
-            tool_choice={"type": "tool", "name": tool["name"]},
-            messages=messages,
+    name = tool["name"]
+    must = f"\n\nAnswer ONLY by calling the `{name}` tool. Do not reply with plain text."
+
+    def ask(choice: dict, msgs: list[dict], sys: str):
+        return client.messages.create(
+            model=_model_for(project), max_tokens=max_tokens, system=sys,
+            tools=[tool], tool_choice=choice, messages=msgs,
         )
+
+    def tool_input(msg):
+        for part in msg.content:
+            if part.type == "tool_use" and part.name == name:
+                return part.input
+        return None
+
+    try:
+        try:
+            msg = ask({"type": "tool", "name": name}, messages, system)
+        except anthropic.BadRequestError as e:
+            if "tool_choice" not in str(e):
+                raise
+            msg = ask({"type": "auto"}, messages, system + must)
+            if tool_input(msg) is None:
+                retry = messages + [
+                    {"role": "assistant", "content": [{"type": "text", "text": p.text} for p in msg.content if p.type == "text" and p.text] or "..."},
+                    {"role": "user", "content": f"Please give the answer now by calling the `{name}` tool."},
+                ]
+                msg = ask({"type": "auto"}, retry, system + must)
     except anthropic.APIError as e:
         raise HTTPException(502, f"Claude API error: {e}")
-    for part in msg.content:
-        if part.type == "tool_use" and part.name == tool["name"]:
-            return part.input
-    raise HTTPException(502, "Claude did not return the expected answer.")
+    result = tool_input(msg)
+    if result is None:
+        raise HTTPException(502, "Claude did not return the expected answer. Try another model.")
+    return result
 
 
 def list_models() -> list[dict]:
@@ -164,21 +188,49 @@ def _context(project: Project) -> str:
     return f"{project_to_spec(project)}\n## Tasks\n{tasks}\n"
 
 
-def chat(project: Project, history: list[tuple[str, str]], text: str) -> str:
-    """history: earlier (role, content) pairs, oldest first. Returns Claude's reply."""
+EDIT_RULES = """
+
+## Editing the diagram
+You can change the diagram yourself with the tools (add_block, update_block, delete_block,
+connect, update_connection, disconnect, add_task). The canvas updates as soon as you answer.
+- Use them when the user asks for a change, or agrees to one you suggested. If the user only asks
+  a question, answer it and offer the change instead of making it.
+- Refer to blocks by their exact names from the diagram above. Give new blocks short, unique names,
+  and connect new blocks to the rest of the system.
+- Never delete blocks unless the user clearly asked for it.
+- If a tool returns an error, fix the call (for example use the exact name it lists) and try again.
+- After changing things, say in a sentence or two what you changed. The user can undo it with one click."""
+
+
+def chat(project: Project, history: list[tuple[str, str]], text: str, editor=None) -> str:
+    """history: earlier (role, content) pairs, oldest first. Returns Claude's reply.
+
+    With an `editor` (see chat_tools.Editor) Claude can call tools that change the diagram.
+    We loop: send the conversation, run any tool calls Claude makes, send back the results,
+    until Claude gives its final answer.
+    """
     anthropic, client = _client()
     messages = [{"role": r, "content": c} for r, c in history[-20:]]
     messages.append({"role": "user", "content": text})
+    system = CHAT_SYSTEM.format(context=_context(project)) + (EDIT_RULES if editor else "")
+    extra = {"tools": editor.tools} if editor else {}
+    said: list[str] = []
     try:
-        msg = client.messages.create(
-            model=_model_for(project),
-            max_tokens=2000,
-            system=CHAT_SYSTEM.format(context=_context(project)),
-            messages=messages,
-        )
+        for _ in range(12):  # at most 12 rounds of tool calls
+            msg = client.messages.create(
+                model=_model_for(project), max_tokens=4000, system=system, messages=messages, **extra,
+            )
+            said += [p.text.strip() for p in msg.content if p.type == "text" and p.text.strip()]
+            calls = [p for p in msg.content if p.type == "tool_use"]
+            if not editor or not calls:
+                break
+            messages.append({"role": "assistant", "content": msg.content})
+            messages.append({"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": c.id, "content": editor.run(c.name, c.input)} for c in calls
+            ]})
     except anthropic.APIError as e:
         raise HTTPException(502, f"Claude API error: {e}")
-    return "".join(part.text for part in msg.content if part.type == "text").strip()
+    return "\n\n".join(said)
 
 
 # ---- task suggestions ----

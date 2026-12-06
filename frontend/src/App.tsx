@@ -172,6 +172,19 @@ function Editor() {
     setFitPending(true);
   }, [setNodes, setEdges, onResized]);
 
+  // Reload the diagram after someone else changed it (Claude in the chat), keeping the current view.
+  const refresh = useCallback(async (fresh?: Project) => {
+    if (!pid) return;
+    try {
+      const p = fresh ?? (await api.getProject(pid));
+      setProject(p);
+      setNodes(sortNodes(p.blocks.map((b) => toNode(b, onResized))));
+      setEdges(p.edges.map(toEdge));
+    } catch (err) {
+      fail(err);
+    }
+  }, [pid, setNodes, setEdges, onResized]);
+
   // Fit the view once React Flow has measured every node of a freshly loaded project.
   useEffect(() => {
     if (!fitPending) return;
@@ -544,7 +557,7 @@ function Editor() {
             }}
           />
         ) : panel === "chat" ? (
-          <ChatPanel key={project.id} projectId={project.id} />
+          <ChatPanel key={project.id} projectId={project.id} onDiagramChanged={refresh} />
         ) : panel === "tasks" ? (
           <TasksPanel
             key={selBlock?.id ?? "none"}

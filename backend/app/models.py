@@ -199,10 +199,18 @@ class ChatMessage(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     role: Mapped[str] = mapped_column(String(16))  # "user" or "assistant"
     content: Mapped[str] = mapped_column(Text)
+    # Diagram edits Claude made while answering (one line each), and what Undo needs to put them back.
+    changes: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    undo: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    undone: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Set in Python (microseconds) so a question and its reply never share a timestamp.
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     project: Mapped[Project] = relationship(back_populates="messages")
+
+    @property
+    def undoable(self) -> bool:
+        return self.undo is not None and not self.undone
 
 
 class SpecDocument(Base):

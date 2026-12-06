@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import ai, models, schemas
+from .. import ai, chat_tools, models, schemas
 from ..db import get_db
 from .projects import _project
 
@@ -25,16 +25,52 @@ def get_chat(project_id: str, db: Session = Depends(get_db)):
 
 @router.post("/{project_id}/chat", response_model=list[schemas.ChatMessageOut])
 def send_chat(project_id: str, body: schemas.ChatIn, db: Session = Depends(get_db)):
-    """Send a message; returns the saved user message and Claude's reply."""
+    """Send a message; returns the saved user message and Claude's reply.
+
+    If edits are allowed, Claude may change the diagram while answering. Everything (the edits
+    and both messages) is committed together, so a failed answer leaves the diagram untouched.
+    """
     p = _project(db, project_id)
     history = [(m.role, m.content) for m in _messages(db, p.id)]
-    reply = ai.chat(p, history, body.content)  # raises before anything is saved if Claude fails
+    editor = chat_tools.Editor(db, p.id) if body.allow_edits else None
+    try:
+        reply = ai.chat(p, history, body.content, editor)
+    except Exception:
+        db.rollback()
+        raise
+    changes = editor.changes if editor else []
     user_msg = models.ChatMessage(project_id=p.id, role="user", content=body.content)
     db.add(user_msg)
-    bot_msg = models.ChatMessage(project_id=p.id, role="assistant", content=reply or "(empty reply)")
+    bot_msg = models.ChatMessage(
+        project_id=p.id,
+        role="assistant",
+        content=reply or ("Done." if changes else "(empty reply)"),
+        changes=changes or None,
+        undo={"snapshot": editor.before, "tasks": editor.created_tasks} if changes else None,
+    )
     db.add(bot_msg)
     db.commit()
     return [user_msg, bot_msg]
+
+
+@router.post("/{project_id}/chat/{message_id}/undo", response_model=schemas.ProjectOut)
+def undo_chat_edits(project_id: str, message_id: str, db: Session = Depends(get_db)):
+    """Put the diagram back as it was before Claude's edits in this message.
+
+    Only the most recent edit can be undone, so later changes are never thrown away silently.
+    """
+    _project(db, project_id)
+    msg = db.get(models.ChatMessage, message_id)
+    if not msg or msg.project_id != project_id or not msg.undoable:
+        raise HTTPException(404, "Nothing to undo for this message")
+    latest = [m for m in _messages(db, project_id) if m.undo is not None and not m.undone]
+    if latest and latest[-1].id != msg.id:
+        raise HTTPException(409, "Undo the newer change first")
+    chat_tools.restore(db, project_id, msg.undo["snapshot"], msg.undo.get("tasks", []))
+    msg.undone = True
+    db.commit()
+    db.expire_all()
+    return _project(db, project_id)
 
 
 @router.delete("/{project_id}/chat", status_code=204)
