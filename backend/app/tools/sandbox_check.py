@@ -28,7 +28,7 @@ def main() -> int:
         args += ["--env", name]
     args += [settings.claude_image, "claude", "-p", "Reply with exactly: sandbox OK"]
     print("\nAsking Claude inside the container...")
-    r = subprocess.run(args, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    r = subprocess.run(args, env=env, input="", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     out = (r.stdout + r.stderr).strip()
     print(out[-1500:])
     ok = r.returncode == 0 and "sandbox OK" in out
