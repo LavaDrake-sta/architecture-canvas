@@ -88,3 +88,11 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Uses your Claude login by default (CLAUDE_AUTH=subscription), API key optional
 - [x] End-to-end tested with a fake Claude Code, and once for real
 - [ ] Run Claude Code inside a Docker container for full isolation
+
+## Portfolio
+- [x] Whole app in Docker with one command (`docker compose --profile app up --build`, nginx + WebSocket)
+- [x] GitHub Actions CI: backend tests, frontend build, Docker images, smoke test of the running stack
+- [x] README: features, architecture diagram, quick start, security notes
+- [ ] Screenshots / GIF in the README
+- [ ] Make the repo public (history checked: no secrets committed)
+- [ ] LinkedIn post

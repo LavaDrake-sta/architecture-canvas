@@ -175,6 +175,21 @@ gh auth login
 
 **הבאג שגילינו כך:** Sync בלשונית Git גרם למסך לבן. ‏`useEffect(() => ref.scrollIntoView())` מחזיר את מה ש-`scrollIntoView` מחזירה, ובדפדפנים חדשים זה Promise. ‏React חושב שזו פונקציית ניקוי, מנסה להריץ אותה וקורס ("destroy is not a function"). הפתרון: לשים סוגריים מסולסלים, כך שה-effect לא מחזיר כלום.
 
+### יג. כל המערכת ב-Docker, ו-CI ב-GitHub
+**פקודה אחת שמרימה הכול:** `docker compose --profile app up --build`, ואז `http://localhost:8080`.
+- `docker-compose.yml` מגדיר שלושה שירותים: `db` (‏Postgres), ‏`backend` ו-`web`. שני האחרונים נמצאים ב-**profile** בשם `app`, אז `docker compose up -d db` (המשימה **1. Database**) עדיין מרים רק את מסד הנתונים לפיתוח מקומי.
+- `backend/Dockerfile`: פייתון 3.12, ‏git ומשתמש רגיל (לא root). ה-healthcheck בודק את `/health`, ו-`web` עולה רק אחרי שהשרת בריא.
+- `frontend/Dockerfile`: **multi-stage**. השלב הראשון בונה את האתר עם Node (`npm run build`), והשני הוא nginx קטן שמגיש רק את התוצאה, בלי Node ובלי `node_modules`.
+- `frontend/nginx.conf` עושה את מה ש-Vite עושה בפיתוח: בקשות ל-`/api/...` עוברות ל-`backend:8000` בלי הקידומת. כותרות ה-`Upgrade` מעבירות גם את ה-WebSocket של הטרמינל.
+- בתוך Docker אין גישה לתיקיות שלך במחשב, ולכן Build with Claude והטרמינל מיועדים להרצה המקומית. שאר הפיצ'רים עובדים, והריפויים נשמרים ב-volume בשם `workspace`.
+
+**CI** (`.github/workflows/ci.yml`) רץ בכל push ומכיל שלוש עבודות:
+1. **Backend tests:** מתקין את החבילות ומריץ את 6 הבדיקות. קלוד מוחלף בזיופים, אז לא צריך מפתחות.
+2. **Frontend:** ‏`npm ci` ו-`npm run build` (בדיקת טיפוסים + בנייה).
+3. **Docker:** בונה את האימג'ים של האפליקציה ושל ה-sandbox, מרים את כל המערכת ובודק דרך nginx ש-`/api/health` מחזיר Postgres ושהדף נטען.
+
+התג הירוק בראש ה-README מראה את מצב ה-CI האחרון.
+
 ### ח. עמודות חדשות במסד נתונים קיים
 `db.py` → `add_missing_columns()` רץ בכל הפעלה של השרת. הוא מוסיף לטבלאות קיימות עמודות שנוספו ב-`models.py`, כי `create_all()` יוצר רק טבלאות חדשות. כשהמבנה יתייצב נעבור ל-Alembic.
 
@@ -240,6 +255,8 @@ gh auth login
 | `.env` | סודות והגדרות מקומיות. **לא נכנס ל-Git.** כאן שמים את `ANTHROPIC_API_KEY` |
 | `.env.example` | תבנית ל-`.env` (כן נכנס ל-Git, בלי ערכים אמיתיים) |
 | `docker/claude-runner/Dockerfile` | האימג' של ה-sandbox: Node, ‏Python, ‏git ו-Claude Code |
+| `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf` | הרצת כל המערכת ב-Docker |
+| `.github/workflows/ci.yml` | ה-CI: בדיקות, בנייה ואימג'ים בכל push |
 | `.vscode/tasks.json` | המשימות שמריצים מ-Terminal ← Run Task |
 | `docker-compose.yml` | Postgres 16, מסד הנתונים של הפרויקט |
 | `docs/roadmap.md` | השלבים ומה גמור |

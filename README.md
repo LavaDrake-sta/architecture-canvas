@@ -1,37 +1,177 @@
 # Architecture Canvas
 
-A workspace for designing a system as a diagram of component blocks (Database, API, Backend, Frontend...)
-and handing parts of it to Claude, which implements them on a git branch and reports back.
+[![CI](https://github.com/LavaDrake-sta/architecture-canvas/actions/workflows/ci.yml/badge.svg)](https://github.com/LavaDrake-sta/architecture-canvas/actions/workflows/ci.yml)
 
-## Structure
-- `backend/`  FastAPI + SQLAlchemy + PostgreSQL
-- `frontend/` React + Vite + React Flow (`@xyflow/react`)
-- `docs/`     roadmap and [HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) (file-by-file guide, Hebrew)
+Design a software system as a diagram, talk it through with Claude, and let Claude Code build it.
 
-## Run locally
-Easiest: in VS Code, **Terminal > Run Task**:
-1. `2. Backend: install` and `3. Frontend: install` (first time only)
-2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (needed for AI Draw, chat and task suggestions)
-3. Open Docker Desktop, then run `Run app (database + backend + frontend)` and open http://localhost:5173
+You place blocks (API, database, queue, MCP server, LLM...) on a canvas, put them in boxes
+(Docker host, Kubernetes, VPC), and describe what each block and each connection does.
+Claude can draw the system for you, edit the diagram while you chat, write a specification
+document, and then run Claude Code on a git branch to implement the parts you pick,
+inside a Docker sandbox.
 
-The database is Postgres 16 in Docker (`docker-compose.yml`, data kept in the `pgdata` volume).
-Check it with http://localhost:8000/health (shows which database is in use).
-No Docker? Switch `DATABASE_URL` in `.env` to the SQLite line (`backend/canvas.db`, no setup).
-Moving data between databases: `Database: copy SQLite to Postgres` task, or
-`python -m app.tools.copy_db --source <url> --target <url>` from `backend/` (e.g. to a cloud Postgres).
+I built it to learn infrastructure hands-on: databases, Docker, git automation, WebSockets,
+pseudo-terminals, and agent loops with tool use.
 
-Manual commands:
+<!-- Screenshots: save canvas.png, chat-edits.png and build-sandbox.png in docs/screenshots/,
+     then remove this comment's start and end lines so they show up.
+![The canvas: blocks, boxes and typed connections](docs/screenshots/canvas.png)
+
+| Chat edits the canvas (with undo) | Build with Claude in a Docker sandbox |
+|---|---|
+| ![Chat](docs/screenshots/chat-edits.png) | ![Build](docs/screenshots/build-sandbox.png) |
+-->
+
+## What it does
+
+- **Canvas** - 39 component types with logos, boxes that hold other blocks (nesting, resize),
+  instances per block (x3 servers), typed connections (request, event, data, stream, auth...)
+  with protocol and role, layers panel, properties panel.
+- **AI Draw** - describe the system in words; Claude draws it, or completes your drawing.
+- **Chat that edits the canvas** - Claude sees the diagram and can add, change, connect and
+  remove blocks and tasks while it answers (a tool-use loop). Every change is listed under the
+  reply with a one-click **Undo**.
+- **Tasks** - a checklist per project; Claude can suggest an ordered plan from the diagram.
+- **Export** - the diagram as PDF or SVG (with what every block does), and a full
+  specification document written by Claude in Hebrew or English.
+- **Git tab** - a repo per project: create, link or clone, private GitHub repo (GitHub CLI),
+  pull/push, and `CLAUDE.md` + `docs/ARCHITECTURE.md` kept in sync with the diagram.
+- **Build with Claude** - pick blocks or a task; the server opens a branch, runs Claude Code
+  headless with the spec as its prompt, streams its log live, commits, pushes and opens a PR.
+  Your main branch is never touched.
+- **Docker sandbox** - Claude Code runs in a container that sees only the project folder:
+  non-root, `--cap-drop ALL`, `no-new-privileges`, CPU/memory/process limits. It logs in with
+  your Claude plan through a `claude setup-token` token passed by name only.
+- **Terminal in the page** - a real shell in the project folder (xterm.js over a WebSocket,
+  ConPTY on Windows / pty elsewhere), with an Origin check and API keys removed from its environment.
+- **Errors you can see** - error boundaries instead of a white page, a debug panel with every
+  failure, and server tracebacks printed next to the browser's errors.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI["React + React Flow<br/>canvas, chat, Git tab,<br/>xterm.js terminal"]
+    end
+    subgraph Server["FastAPI (Python)"]
+        API["REST API<br/>projects, blocks, edges, tasks"]
+        AI["ai.py<br/>Anthropic API, tool use"]
+        GIT["gitops.py<br/>git + GitHub CLI"]
+        RUN["runner.py<br/>Build with Claude"]
+        TERM["terminal.py<br/>WebSocket to pty"]
+    end
+    DB[("PostgreSQL 16<br/>Docker")]
+    CLAUDE["Claude API"]
+    subgraph Sandbox["Docker sandbox"]
+        CC["Claude Code<br/>(headless)"]
+    end
+    REPO[("Project repo<br/>+ GitHub")]
+
+    UI -- "HTTP /api" --> API
+    UI -- "WebSocket" --> TERM
+    API --> DB
+    API --> AI --> CLAUDE
+    API --> GIT --> REPO
+    API --> RUN --> CC
+    CC -- "edits files" --> REPO
+    CC --> CLAUDE
+```
+
+**How a build runs:** `runner.py` checks the repo is clean, opens a `claude/<name>-<time>` branch,
+writes the diagram into `CLAUDE.md`, and starts `claude -p --output-format stream-json` (in the
+sandbox if chosen) with the spec on stdin. Each JSON event becomes a readable log line in the
+page. At the end it commits, pushes, opens a PR and posts Claude's report to the project chat.
+
+**How the chat edits the diagram:** `ai.chat()` sends the conversation with 7 tools
+(`add_block`, `connect`, ...). When Claude calls one, `chat_tools.Editor` runs it against the
+database and returns the result, until Claude answers in text. A snapshot taken before the
+first change is what **Undo** restores. Everything commits together, so a failed answer
+changes nothing.
+
+A file-by-file guide (in Hebrew) is in [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+
+## Tech
+
+| Part | Stack |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, @xyflow/react, xterm.js, react-icons |
+| Backend | FastAPI, SQLAlchemy 2, Pydantic v2, Anthropic SDK, pywinpty / pty |
+| Data | PostgreSQL 16 (Docker), SQLite for tests |
+| AI | Claude API (tool use, structured output), Claude Code CLI (headless, stream-json) |
+| Infra | Docker, Docker Compose, nginx, GitHub Actions |
+
+## Quick start
+
+### Try it: the whole app in Docker
+
 ```bash
+git clone https://github.com/LavaDrake-sta/architecture-canvas
+cd architecture-canvas
+cp .env.example .env          # add ANTHROPIC_API_KEY for the AI features
+docker compose --profile app up --build
+```
+
+Open http://localhost:8080. The canvas, AI Draw, chat, export and the Git tab work here.
+Build with Claude and the terminal are meant for local development, because they work on
+folders on your own computer.
+
+### Develop locally
+
+Requirements: Docker Desktop, Python 3.12, Node 22, git. Optional: Claude Code and the GitHub CLI.
+
+In VS Code, **Terminal > Run Task**:
+
+1. `2. Backend: install` and `3. Frontend: install` (first time only)
+2. Copy `.env.example` to `.env` and fill it in
+3. `Run app (database + backend + frontend)`, then open http://localhost:5173
+
+Or by hand:
+
+```bash
+docker compose up -d db                 # Postgres only
+
 cd backend
 python -m venv .venv
-.venv\Scripts\activate        # Windows  (source .venv/bin/activate on Mac/Linux)
+.venv\Scripts\activate                  # Windows (source .venv/bin/activate on Mac/Linux)
 pip install -r requirements.txt
-uvicorn app.main:app --reload # http://localhost:8000/docs
+uvicorn app.main:app --reload           # http://localhost:8000/docs
 
 cd ../frontend
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev                             # http://localhost:5173
 ```
 
-Tests (no API key needed, Claude is faked): `Backend: test` task, or
-`python -m tests.test_ai_draw` and `python -m tests.test_assistant` from `backend/`.
+**Build with Claude in the sandbox:** run the task `Claude sandbox: build image`, then
+`claude setup-token` and put the token in `.env` as `CLAUDE_CODE_OAUTH_TOKEN`
+(`CLAUDE_SANDBOX=docker` makes it the default). Check it with `Claude sandbox: check it works`.
+
+**GitHub repos from the Git tab:** install the GitHub CLI (`winget install GitHub.cli`) and run
+`gh auth login`.
+
+## Tests
+
+Six test suites cover the API, AI Draw, chat edits and undo, the Git tab and the whole
+Build with Claude flow. Claude is replaced by fakes, so they need no API key:
+
+```bash
+cd backend
+python -m tests.test_runs     # or the VS Code task "Backend: test" for all of them
+```
+
+CI runs them on every push, together with the frontend type check and build, the Docker
+image builds, and a smoke test of the running stack.
+
+## Security notes
+
+- Everything listens on `127.0.0.1` only; it is a local tool, not a hosted service.
+- Secrets live in `.env` (git-ignored). The terminal and the sandbox never get more than
+  they need: keys are stripped from the shell, and the sandbox gets one login token by name.
+- WebSockets skip CORS, so the terminal checks the `Origin` header itself.
+- Claude Code on the host is limited to a short allow-list of commands; in the sandbox the
+  container is the boundary. Not done yet: limiting the sandbox's network (egress allow-list).
+
+## Roadmap
+
+See [docs/roadmap.md](docs/roadmap.md). Next: network allow-list for the sandbox,
+Alembic migrations, and collaboration (members and roles).
