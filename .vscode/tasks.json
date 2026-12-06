@@ -50,6 +50,29 @@
       "problemMatcher": []
     },
     {
+      "label": "Claude sandbox: build image",
+      "detail": "Builds the Docker image Build with Claude uses as a sandbox (takes a few minutes the first time)",
+      "type": "shell",
+      "command": "docker build -t architecture-canvas/claude-runner docker/claude-runner",
+      "problemMatcher": []
+    },
+    {
+      "label": "Claude sandbox: check it works",
+      "detail": "Checks Docker, the image and the login, then asks Claude one tiny question inside the container",
+      "type": "shell",
+      "options": {
+        "cwd": "${workspaceFolder}/backend"
+      },
+      "command": ".venv\\Scripts\\python -m app.tools.sandbox_check",
+      "linux": {
+        "command": ".venv/bin/python -m app.tools.sandbox_check"
+      },
+      "osx": {
+        "command": ".venv/bin/python -m app.tools.sandbox_check"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "2. Backend: install",
       "type": "shell",
       "windows": {

@@ -262,3 +262,10 @@ button, input, select, textarea { font: inherit; }
 .icon-btn.light:hover { color: #fff; }
 .terminal-box { flex: 1; min-height: 0; padding: 4px 0 0 8px; }
 .btn.active { background: #374151; border-color: #6b7280; }
+
+/* Build dialog: Docker sandbox switch */
+.sandbox-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.sandbox-box.on { border-color: #86efac; background: #f0fdf4; }
+.sandbox-box .check { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.sandbox-box .link-btn { display: inline; padding: 0; }
+.tag svg { vertical-align: -1px; }

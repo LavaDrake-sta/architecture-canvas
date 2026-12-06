@@ -131,6 +131,14 @@
 5. **חשבון:** ברירת המחדל היא `CLAUDE_AUTH=subscription`. השרת מסיר את `ANTHROPIC_API_KEY` מהסביבה של Claude Code, כך שהשימוש יורד מהמנוי שלך ולא מהמפתח.
 6. **בטיחות:** ריצה שנכשלה נשמרת כ-commit בשם "WIP" בבראנץ' של קלוד. ריצה שבוטלה נמחקת. ה-main שלך לא משתנה בשום מקרה. ריצה שהייתה באמצע כשהשרת עלה מחדש מסומנת כנכשלה.
 7. `tests/test_runs.py` בודק את כל הזרימה עם `fake_claude.py` במקום Claude Code האמיתי.
+8. **ארגז חול (Sandbox) ב-Docker:** בחלון Build יש תיבה "Run in a Docker sandbox". כשהיא מסומנת:
+   - `sandbox.docker_args()` מריץ את Claude Code בתוך קונטיינר (`docker/claude-runner/Dockerfile`) במקום על המחשב. הקונטיינר רואה רק את תיקיית הפרויקט, שמחוברת אליו כ-`/workspace`.
+   - הוא רץ כמשתמש רגיל ולא כ-root, בלי הרשאות לינוקס (`--cap-drop ALL`, `no-new-privileges`), ועם הגבלה על CPU, זיכרון ומספר תהליכים.
+   - בגלל שהנזק האפשרי מוגבל לקונטיינר, מותר שם לקלוד להריץ כל פקודה (`SANDBOX_TOOLS`), למשל להתקין חבילות ולהריץ בדיקות.
+   - **התחברות:** קונטיינר לא יכול לפתוח דפדפן, אז מריצים פעם אחת `claude setup-token` ושמים את הטוקן ב-`.env` בשם `CLAUDE_CODE_OAUTH_TOKEN`. הטוקן עובר לקונטיינר לפי שם בלבד (`--env NAME`), כך שהוא לא מופיע בפקודה ולא ביומן.
+   - ביטול או חריגה מהזמן עוצרים גם את הקונטיינר (`docker kill`).
+   - **מה עוד לא מוגבל:** הרשת. קלוד צריך את ה-API של Anthropic ואת npm ו-pip. כדי להגביל גם אותה צריך proxy עם רשימת אתרים מותרים.
+   - בדיקה מהירה: המשימה **Claude sandbox: check it works**.
 
 ### יא. טרמינל אמיתי בתוך הדף
 1. כפתור **Terminal** בבר העליון פותח את `components/TerminalPanel.tsx` מתחת לקנבס. הטרמינל עצמו הוא **xterm.js**, אותה ספרייה ש-VS Code משתמש בה.
@@ -157,7 +165,9 @@
 | `app/gitops.py` | הרצת git ו-gh, יומן הפעולות, כתיבת CLAUDE.md ו-docs/, יצירת ריפו ב-GitHub |
 | `app/routers/git.py` | נקודות ה-API של לשונית Git |
 | `app/runner.py` | Build with Claude: בראנץ', הרצת Claude Code, יומן, commit, ‏push ו-PR |
-| `app/routers/runs.py` | התחלה, מעקב וביטול של ריצות |
+| `app/routers/runs.py` | התחלה, מעקב וביטול של ריצות, ו-`/sandbox` (האם ה-sandbox מוכן) |
+| `app/sandbox.py` | הרצת Claude Code בתוך קונטיינר Docker: פקודת `docker run`, התחברות, עצירה |
+| `app/tools/sandbox_check.py` | בדיקה שה-sandbox עובד מקצה לקצה |
 | `app/terminal.py` | טרמינל: PowerShell בתוך pty, וגשר בינו לבין ה-WebSocket |
 | `app/routers/terminal.py` | נקודת ה-WebSocket של הטרמינל ובדיקת Origin |
 | `app/models.py` | טבלאות (SQLAlchemy) |
@@ -199,6 +209,7 @@
 |---|---|
 | `.env` | סודות והגדרות מקומיות. **לא נכנס ל-Git.** כאן שמים את `ANTHROPIC_API_KEY` |
 | `.env.example` | תבנית ל-`.env` (כן נכנס ל-Git, בלי ערכים אמיתיים) |
+| `docker/claude-runner/Dockerfile` | האימג' של ה-sandbox: Node, ‏Python, ‏git ו-Claude Code |
 | `.vscode/tasks.json` | המשימות שמריצים מ-Terminal ← Run Task |
 | `docker-compose.yml` | Postgres 16, מסד הנתונים של הפרויקט |
 | `docs/roadmap.md` | השלבים ומה גמור |

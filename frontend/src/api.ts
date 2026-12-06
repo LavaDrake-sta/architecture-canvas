@@ -88,8 +88,18 @@ export type Run = {
   files_changed: number;
   cost_usd: number | null;
   task_id: string | null;
+  sandbox?: boolean | null;
   created_at: string;
   finished_at: string | null;
+};
+export type SandboxStatus = {
+  default: boolean; // CLAUDE_SANDBOX=docker in .env
+  image: string;
+  docker: boolean;
+  image_ready: boolean;
+  auth_ready: boolean;
+  ready: boolean;
+  problem: string;
 };
 export type RunSummary = Pick<Run, "id" | "status" | "title" | "branch" | "pr_url" | "created_at">;
 export type Focus = "all" | "backend" | "frontend" | "design" | "infra" | "tests";
@@ -185,7 +195,8 @@ export const api = {
 
   runs: {
     list: (pid: string) => req<RunSummary[]>(`/projects/${pid}/runs`),
-    start: (pid: string, body: { block_ids: string[]; task_id: string | null; focus: Focus; instructions: string }) =>
+    sandbox: () => req<SandboxStatus>("/sandbox"),
+    start: (pid: string, body: { block_ids: string[]; task_id: string | null; focus: Focus; instructions: string; sandbox: boolean }) =>
       req<Run>(`/projects/${pid}/runs`, json("POST", body)),
     get: (pid: string, rid: string) => req<Run>(`/projects/${pid}/runs/${rid}`),
     cancel: (pid: string, rid: string) => req<Run>(`/projects/${pid}/runs/${rid}/cancel`, { method: "POST" }),

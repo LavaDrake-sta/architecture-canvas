@@ -44,6 +44,7 @@ app.include_router(assistant.router)
 app.include_router(assistant.models_router)
 app.include_router(git.router)
 app.include_router(runs.router)
+app.include_router(runs.sandbox_router)
 app.include_router(terminal.router)
 
 

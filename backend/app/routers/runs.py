@@ -3,11 +3,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import gitops, models, runner, schemas
+from .. import gitops, models, runner, sandbox, schemas
+from ..config import settings
 from ..db import get_db
 from .projects import _child, _project
 
 router = APIRouter(prefix="/projects/{project_id}/runs", tags=["runs"])
+sandbox_router = APIRouter(prefix="/sandbox", tags=["runs"])
+
+
+@sandbox_router.get("")
+def sandbox_status():
+    """Can Build with Claude run in the Docker sandbox right now? If not, what's missing."""
+    return sandbox.status()
 
 
 @router.get("", response_model=list[schemas.RunSummary])
@@ -28,8 +36,14 @@ def start_run(project_id: str, body: schemas.RunIn, db: Session = Depends(get_db
     task = _child(db, models.Task, body.task_id, p.id) if body.task_id else None
     for bid in body.block_ids:
         _child(db, models.Block, bid, p.id)
+    use_sandbox = body.sandbox if body.sandbox is not None else settings.claude_sandbox == "docker"
+    if use_sandbox:
+        st = sandbox.status()
+        if not st["ready"]:
+            raise HTTPException(400, f"Sandbox not ready: {st['problem']}")
     title, prompt = runner.build_prompt(p, body.block_ids, task, body.focus, body.instructions)
-    run = models.Run(project_id=p.id, task_id=task.id if task else None, title=title, prompt=prompt, status="queued")
+    run = models.Run(project_id=p.id, task_id=task.id if task else None, title=title, prompt=prompt,
+                     status="queued", sandbox=use_sandbox)
     db.add(run)
     db.commit()
     db.refresh(run)

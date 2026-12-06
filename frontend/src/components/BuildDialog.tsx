@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { LuExternalLink, LuGitBranch, LuHammer, LuSquare } from "react-icons/lu";
-import { api, type Focus, type Project, type Run, type RunSummary } from "../api";
+import { LuBox, LuExternalLink, LuGitBranch, LuHammer, LuSquare } from "react-icons/lu";
+import { api, type Focus, type Project, type Run, type RunSummary, type SandboxStatus } from "../api";
 
 type Props = {
   project: Project;
@@ -31,6 +31,18 @@ export function BuildDialog({ project, selectedBlockIds, taskId = null, onClose,
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [box, setBox] = useState<SandboxStatus | null>(null);
+  const [useBox, setUseBox] = useState(false);
+
+  // Is the Docker sandbox available? Turn it on by default when it's ready and set as default.
+  const checkBox = () =>
+    api.runs.sandbox().then((s) => {
+      setBox(s);
+      setUseBox(s.ready && (s.default || localStorage.getItem("buildSandbox") === "on"));
+    }).catch(() => setBox(null));
+  useEffect(() => {
+    checkBox();
+  }, []);
   const logEnd = useRef<HTMLDivElement>(null);
   const active = run && (run.status === "queued" || run.status === "running");
 
@@ -71,6 +83,7 @@ export function BuildDialog({ project, selectedBlockIds, taskId = null, onClose,
         task_id: scope === "task" ? task || null : null,
         focus,
         instructions,
+        sandbox: useBox,
       });
       setRun(r);
     } catch (e) {
@@ -96,8 +109,27 @@ export function BuildDialog({ project, selectedBlockIds, taskId = null, onClose,
           <div className="ai-body">
             <p className="muted small" style={{ margin: 0 }}>
               Claude Code works on a new branch of this project's repo, then commits, pushes and opens a pull request.
-              Your main branch isn't touched. It uses Claude Code on this computer with your Claude login.
+              Your main branch isn't touched. It uses Claude Code with your Claude login.
             </p>
+            <div className={`sandbox-box${useBox ? " on" : ""}`}>
+              <label className="check">
+                <input type="checkbox" checked={useBox} disabled={!box?.ready}
+                  onChange={(e) => {
+                    setUseBox(e.target.checked);
+                    localStorage.setItem("buildSandbox", e.target.checked ? "on" : "off");
+                  }} />
+                <LuBox size={14} /> Run in a Docker sandbox
+              </label>
+              <div className="muted small">
+                {!box
+                  ? "Checking Docker..."
+                  : box.ready
+                    ? useBox
+                      ? "Claude Code runs in a container that sees only this project's folder, so it may run any command there."
+                      : "Off: Claude Code runs on this computer and may only use a short list of build and test commands."
+                    : <>Not available: {box.problem} <button className="link-btn" onClick={checkBox}>Check again</button></>}
+              </div>
+            </div>
             <div className="field">
               <span>What to build</span>
               <label className="check">
@@ -151,6 +183,7 @@ export function BuildDialog({ project, selectedBlockIds, taskId = null, onClose,
               <span className={`run-dot ${run.status}`} />
               <strong dir="auto">{run.title}</strong>
               <span className="muted small">{STATUS[run.status]}{active ? "..." : ""}</span>
+              {run.sandbox && <span className="tag" title="Ran inside the Docker sandbox"><LuBox size={11} /> sandbox</span>}
               {active && (
                 <button className="btn light" style={{ marginLeft: "auto" }} onClick={() => api.runs.cancel(project.id, run.id).then(setRun)}>
                   <LuSquare size={12} /> Cancel

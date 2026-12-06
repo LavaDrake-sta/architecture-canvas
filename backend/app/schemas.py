@@ -190,6 +190,7 @@ class RunIn(BaseModel):
     focus: Literal["all", "backend", "frontend", "design", "infra", "tests"] = "all"
     instructions: str = Field(default="", max_length=4000)
     open_pr: bool = True
+    sandbox: bool | None = None  # run Claude Code in the Docker sandbox; None = the CLAUDE_SANDBOX setting
 
 
 class RunOut(ORM):
@@ -204,6 +205,7 @@ class RunOut(ORM):
     files_changed: int
     cost_usd: float | None
     task_id: str | None
+    sandbox: bool | None = None
     created_at: datetime
     finished_at: datetime | None
 

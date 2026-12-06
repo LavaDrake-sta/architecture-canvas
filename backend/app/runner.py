@@ -21,7 +21,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from . import gitops, models
+from . import gitops, models, sandbox
 from .config import settings
 from .db import SessionLocal
 from .spec import project_to_spec
@@ -33,7 +33,11 @@ ALLOWED_TOOLS = [
     "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(ls *)", "Bash(mkdir *)",
 ]
 
+# In the Docker sandbox the container is the boundary, so any shell command is allowed.
+SANDBOX_TOOLS = ["Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "LS", "TodoWrite", "Bash"]
+
 PROCS: dict[str, subprocess.Popen] = {}  # run id -> running Claude Code process
+SANDBOXED: set[str] = set()  # runs whose Claude Code is inside a container
 CANCELLED: set[str] = set()
 _lock = threading.Lock()
 
@@ -141,6 +145,8 @@ def start(run_id: str) -> None:
 def cancel(run_id: str) -> bool:
     CANCELLED.add(run_id)
     proc = PROCS.get(run_id)
+    if run_id in SANDBOXED:
+        sandbox.kill(run_id)
     if proc and proc.poll() is None:
         proc.kill()
         return True
@@ -187,19 +193,33 @@ def execute(run_id: str) -> None:
             log("Updated CLAUDE.md and docs/ARCHITECTURE.md from the diagram")
 
         # ---- Claude Code ----
-        env = dict(os.environ)
-        if settings.claude_auth == "api_key" and settings.anthropic_api_key:
-            env["ANTHROPIC_API_KEY"] = settings.anthropic_api_key
-            log("Claude Code auth: API key")
-        else:
-            env.pop("ANTHROPIC_API_KEY", None)  # otherwise Claude Code would bill the API key instead of your plan
-            log("Claude Code auth: your Claude login (plan)")
-        args = [*claude_command(), "-p", "--output-format", "stream-json", "--verbose",
-                "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED_TOOLS]
+        flags = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"]
         if project.default_model.startswith("claude-") and any(c.isdigit() for c in project.default_model):
-            args += ["--model", project.default_model]
+            flags += ["--model", project.default_model]
+        env = dict(os.environ)
+        cwd = path  # for the sandbox it doesn't matter: the container gets the folder as /workspace
+        if run.sandbox:
+            secrets = sandbox.auth_env()
+            if not secrets:
+                raise RuntimeError(sandbox.status()["problem"] or "No login for the sandbox container.")
+            env.pop("ANTHROPIC_API_KEY", None)
+            env.update(secrets)  # handed to the container by name only (see sandbox.docker_args)
+            args = sandbox.docker_args(run.id, path, ["claude", *flags, "--allowedTools", *SANDBOX_TOOLS], list(secrets))
+            SANDBOXED.add(run.id)
+            log(f"Sandbox: Docker container {sandbox.container_name(run.id)} ({settings.claude_image}). "
+                f"It sees only this project folder; any shell command is allowed inside it.", force=True)
+            log("Claude Code auth: " + ("API key" if "ANTHROPIC_API_KEY" in secrets else "your Claude plan (setup-token)"))
+        else:
+            if settings.claude_auth == "api_key" and settings.anthropic_api_key:
+                env["ANTHROPIC_API_KEY"] = settings.anthropic_api_key
+                log("Claude Code auth: API key")
+            else:
+                env.pop("ANTHROPIC_API_KEY", None)  # otherwise Claude Code would bill the API key instead of your plan
+                log("Claude Code auth: your Claude login (plan)")
+            args = [*claude_command(), *flags, "--allowedTools", *ALLOWED_TOOLS]
+            log("Running on this computer with a short list of allowed commands (no sandbox).")
         log("Starting Claude Code...", force=True)
-        proc = subprocess.Popen(args, cwd=path, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         PROCS[run.id] = proc
         proc.stdin.write(run.prompt)
@@ -208,6 +228,8 @@ def execute(run_id: str) -> None:
         result_text, is_error = "", False
         for line in proc.stdout:
             if time.time() > deadline:
+                if run.sandbox:
+                    sandbox.kill(run.id)
                 proc.kill()
                 raise RuntimeError(f"Claude Code took longer than {settings.run_timeout_min} minutes and was stopped.")
             line = line.strip()
@@ -226,6 +248,7 @@ def execute(run_id: str) -> None:
                 run.cost_usd = ev.get("total_cost_usd")
         code = proc.wait()
         PROCS.pop(run.id, None)
+        SANDBOXED.discard(run.id)
         if run.id in CANCELLED:
             run.status = "cancelled"
             raise RuntimeError("Cancelled. Claude's unfinished changes were thrown away.")

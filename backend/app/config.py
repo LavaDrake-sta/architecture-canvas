@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     claude_cmd: str = "claude"
     claude_auth: str = "subscription"  # "subscription" = your Claude login, "api_key" = ANTHROPIC_API_KEY
     run_timeout_min: int = 30
+    # Sandbox: run Claude Code in a Docker container (see app/sandbox.py). "off" or "docker".
+    claude_sandbox: str = "off"
+    claude_image: str = "architecture-canvas/claude-runner"
+    claude_code_oauth_token: str = ""  # from `claude setup-token`; lets the container use your plan
+    sandbox_cpus: float = 2
+    sandbox_memory: str = "4g"
 
 
 settings = Settings()

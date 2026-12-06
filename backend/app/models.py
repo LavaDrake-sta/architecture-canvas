@@ -237,5 +237,6 @@ class Run(Base):
     pr_url: Mapped[str | None] = mapped_column(String(500))
     files_changed: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sandbox: Mapped[bool | None] = mapped_column(Boolean, nullable=True)  # ran inside the Docker sandbox
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

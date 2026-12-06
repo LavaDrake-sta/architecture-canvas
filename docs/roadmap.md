@@ -76,7 +76,8 @@ MVP (phases 0-3): ~Jan 1. Full version: ~Jan 12.
 - [x] Claude Project kit: context file for a claude.ai Project
 - [x] Real interactive terminal in the page (xterm.js + WebSocket + ConPTY/pty, Origin check, secrets stripped)
 - [x] Chat edits the canvas: tool-use loop (add/update/delete/connect/tasks), one-click undo
-- [ ] Run Claude Code builds inside a Docker container (next)
+- [x] Docker sandbox for Build with Claude: project folder only, non-root, no capabilities, CPU/memory/pids limits, setup-token login
+- [ ] Sandbox network allow-list (egress proxy)
 
 ## Phase 3: Build with Claude (done)
 - [x] Build dialog: selected blocks, a task, or the whole system; focus; extra instructions
